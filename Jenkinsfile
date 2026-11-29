@@ -188,6 +188,9 @@ pipeline {
                     '''
                     // Stash coverage + sources for sonar stage on master
                     stash includes: 'coverage-report.xml,arcana-ios/Sources/**,arcana-iosTests/**,sonar-project.properties,tools/arch-qube.version', name: 'sonar-inputs', allowEmpty: true
+                    // Whole tree (minus build output) for safe-qube on built-in: secrets and Package.resolved can be
+                    // anywhere, so the sonar-inputs subset would make it blind to most of the repo.
+                    stash includes: '**', excludes: '**/.git/**,**/.build/**,**/DerivedData/**,**/build/**,**/*.xcresult/**,**/coverage/**', name: 'safe-qube-src', allowEmpty: true
                 }
             }
             post {
@@ -276,6 +279,39 @@ pipeline {
                 }
             }
         }
+        stage('Safe Qube') {
+            // safe-qube (jrjohn/arcana-safe-qube). OBSERVE MODE: a failing scan marks this stage
+            // UNSTABLE and keeps the build green; the report is archived. Runs on built-in like
+            // Architecture Qube (the Mac mini has no docker), from the safe-qube-src stash.
+            agent { label 'built-in' }
+            steps {
+                timeout(time: 20, unit: 'MINUTES') {
+                    unstash 'safe-qube-src'
+                    catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
+                        sh """
+                            SQ="arcana-safe-qube-\$(printf '%s' "\${BRANCH_NAME}-\${BUILD_NUMBER}" | tr -c 'A-Za-z0-9_.-' '-')"
+                            trap 'docker rm -fv "\$SQ" >/dev/null 2>&1 || true' EXIT
+                            docker rm -fv "\$SQ" 2>/dev/null || true
+                            SQ_IMG="arcana.boo/arcana/safe-qube:\$(tr -d '[:space:]' < tools/safe-qube.version)"
+                            docker image inspect "\$SQ_IMG" >/dev/null 2>&1 || docker pull -q "\$SQ_IMG" >/dev/null \\
+                                || { echo "\$SQ_IMG not pullable — NOT a pass"; exit 1; }
+                            docker create --name "\$SQ" -v /src -v /output "\$SQ_IMG" \\
+                                scan /src --framework ios --ci --format json,markdown,sarif -o /output >/dev/null
+                            tar --exclude=./.git --exclude=./safe-qube-reports -C . -cf - . | docker cp - "\$SQ":/src
+                            set +e
+                            docker start -a "\$SQ"
+                            SQ_RC=\$?
+                            set -e
+                            mkdir -p safe-qube-reports
+                            docker cp "\$SQ":/output/. safe-qube-reports/ 2>/dev/null || true
+                            exit \$SQ_RC
+                        """
+                    }
+                    archiveArtifacts artifacts: 'safe-qube-reports/**', allowEmptyArchive: true
+                }
+            }
+        }
+
         stage('Architecture Qube') {
             // Blocking: arch-qube exits non-zero if the architecture score is below
             // --threshold 90. DinD-safe: this Jenkins talks to the HOST daemon, so a
