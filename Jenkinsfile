@@ -287,6 +287,7 @@ pipeline {
             steps {
                 timeout(time: 20, unit: 'MINUTES') {
                     unstash 'safe-qube-src'
+                    withCredentials([usernamePassword(credentialsId: 'github-credentials', usernameVariable: 'SQ_GH_USER', passwordVariable: 'GITHUB_TOKEN')]) {
                     catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
                         sh """
                             SQ="arcana-safe-qube-\$(printf '%s' "\${BRANCH_NAME}-\${BUILD_NUMBER}" | tr -c 'A-Za-z0-9_.-' '-')"
@@ -296,7 +297,7 @@ pipeline {
                             docker image inspect "\$SQ_IMG" >/dev/null 2>&1 || docker pull -q "\$SQ_IMG" >/dev/null \\
                                 || { echo "\$SQ_IMG not pullable — NOT a pass"; exit 1; }
                             docker create --name "\$SQ" -v /src -v /output "\$SQ_IMG" \\
-                                scan /src --framework ios --ci --format json,markdown,sarif -o /output >/dev/null
+                                scan /src --framework ios --ci --format json,markdown,sarif,pr-comment -o /output >/dev/null
                             tar --exclude=./.git --exclude=./safe-qube-reports -C . -cf - . | docker cp - "\$SQ":/src
                             set +e
                             docker start -a "\$SQ"
@@ -304,8 +305,15 @@ pipeline {
                             set -e
                             mkdir -p safe-qube-reports
                             docker cp "\$SQ":/output/. safe-qube-reports/ 2>/dev/null || true
+                            # PR builds: one summary comment on the PR (edited on each build). Token via env NAME only.
+                            if [ -n "\${CHANGE_ID:-}" ]; then
+                                SQ_REPO=\$(printf '%s' "\${CHANGE_URL:-}" | sed -E 's#https://github.com/([^/]+/[^/]+)/pull/.*#\\1#')
+                                docker run --rm -e GITHUB_TOKEN --volumes-from "\$SQ" "\$SQ_IMG" \\
+                                    pr-comment /output/safe-qube-pr-comment.md --repo "\$SQ_REPO" --pr "\$CHANGE_ID" || true
+                            fi
                             exit \$SQ_RC
                         """
+                    }
                     }
                     archiveArtifacts artifacts: 'safe-qube-reports/**', allowEmptyArchive: true
                 }
