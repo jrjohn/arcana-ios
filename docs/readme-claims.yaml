@@ -1,0 +1,223 @@
+# README claim -> wiring + tests ledger, checked by arch-qube rule `readme-claims` (#23).
+# Format: https://github.com/jrjohn/arcana-arch-qube/blob/main/docs/readme-claims.md
+# Re-verified against main on 2026-12-10.
+# Tests are listed by file: arch-qube <= 0.7.0 does not treat Xcode <Target>Tests/ folders as
+# test code, so test *names* there are not found (fixed in arcana-arch-qube PR #39).
+version: 1
+claims:
+  # --- Highlights / Latest Features ---
+  - id: pagination
+    readme: "Infinite scroll; page size from"
+    wired:
+      - symbol: UserListViewModel
+        from: arcana-ios/Sources/ArcanaPresentation/Screens/User/UserListView.swift
+      - defaultPageSize
+      - PaginatedResult
+    tests:
+      - arcana-iosTests/Presentation/UserListViewModelTests.swift
+      - arcana-iosTests/Domain/UserServiceImplTests.swift
+      - arcana-iosTests/OfflineFirstUserRepositoryTests.swift
+  - id: statistics-banner
+    readme: "Shows total users loaded and page progress"
+    wired:
+      - UserListView
+    tests:
+      - arcana-iosTests/Presentation/UserListViewModelTests.swift
+  - id: swift-concurrency
+    readme: "async/await from the ViewModels down to the Alamofire API client"
+    wired:
+      - symbol: ApiService
+        from: arcana-ios/Sources/ArcanaCore/DI/AppDependencies.swift
+    tests:
+      - arcana-iosTests/Core/ApiServiceTests.swift
+  - id: observation
+    readme: "SwiftUI Observation"
+    wired:
+      - UserListViewModel
+      - UserFormViewModel
+      - MainViewModel
+    tests:
+      - arcana-iosTests/Presentation/UserFormViewModelTests.swift
+      - arcana-iosTests/Presentation/MainViewModelTests.swift
+  - id: arcana-theme
+    readme: "Purple gradient palette"
+    wired:
+      - ArcanaTheme
+    tests:
+      - arcana-iosTests/Presentation/ArcanaThemeTests.swift
+  # --- Core Functionality ---
+  - id: crud
+    readme: "Create, Read, Update, Delete operations"
+    wired:
+      - symbol: UserServiceImpl
+        from: arcana-ios/Sources/ArcanaCore/DI/AppDependencies.swift
+    tests:
+      - arcana-iosTests/Domain/UserServiceImplTests.swift
+      - arcana-iosTests/OfflineFirstUserRepositoryTests.swift
+  - id: offline-first
+    readme: "Full functionality without internet connection"
+    wired:
+      - symbol: OfflineFirstUserRepositoryImpl
+        from: arcana-ios/Sources/ArcanaCore/DI/AppDependencies.swift
+      - PendingChangeEntity
+    tests:
+      - arcana-iosTests/OfflineFirstUserRepositoryTests.swift
+  - id: auto-sync
+    readme: "Changes made offline are queued and pushed when the network is restored"
+    wired:
+      - processOfflineChanges
+      - NetworkMonitor
+    tests:
+      - arcana-iosTests/OfflineFirstUserRepositoryTests.swift
+  - id: lru-cache
+    readme: "In-memory LRU cache in front of SwiftData and the API"
+    wired:
+      - OfflineFirstUserRepositoryImpl
+    tests:
+      - arcana-iosTests/OfflineFirstUserRepositoryTests.swift
+  # --- Advanced Features ---
+  - id: analytics
+    readme: "Screen, action and error events persisted locally with SwiftData"
+    wired:
+      - symbol: PersistentAnalyticsTracker
+        from: arcana-ios/Sources/ArcanaCore/DI/AppDependencies.swift
+      - AnalyticsEventEntity
+    tests:
+      - arcana-iosTests/Core/PersistentAnalyticsTrackerTests.swift
+  - id: input-validation
+    readme: "Real-time form validation with user-friendly errors"
+    wired:
+      - UserValidator
+      - UserFormViewModel
+    tests:
+      - arcana-iosTests/Domain/UserValidatorTests.swift
+      - arcana-iosTests/Presentation/UserFormViewModelTests.swift
+  - id: navigation
+    readme: "Type-Safe Navigation"
+    wired:
+      - AppRoute
+      - NavGraph
+    tests:
+      - arcana-iosTests/AppRouteTests.swift
+  - id: persistent-storage
+    readme: "Persistent Storage"
+    wired:
+      - symbol: UserLocalDaoImpl
+        from: arcana-ios/Sources/ArcanaCore/DI/AppDependencies.swift
+      - UserEntity
+    tests:
+      - arcana-iosTests/OfflineFirstUserRepositoryTests.swift
+  - id: rest-api
+    readme: "Alamofire + async/await"
+    wired:
+      - symbol: UserRemoteDaoImpl
+        from: arcana-ios/Sources/ArcanaCore/DI/AppDependencies.swift
+      - ApiService
+    tests:
+      - arcana-iosTests/Core/ApiServiceTests.swift
+  - id: network-logging
+    readme: "Configurable request/response logging with JSON formatting"
+    wired:
+      - NetworkLogger
+      - NetworkLoggerConfiguration
+    tests:
+      - arcana-iosTests/Core/NetworkLoggerTests.swift
+  - id: mvvm-udf
+    readme: "Unidirectional Data Flow with Input/Output/Effect pattern"
+    wired:
+      - UserListViewModel
+    tests:
+      - arcana-iosTests/Presentation/UserListViewModelTests.swift
+  - id: i18n
+    readme: "Internationalization** (Experimental)"
+    status: experimental
+    tests: []
+  - id: configuration
+    readme: "Environment-specific configs with .plist files"
+    wired:
+      - AppConfiguration
+    tests:
+      - arcana-iosTests/AppConfigurationTests.swift
+  # --- Input Validation > Key Features ---
+  - id: validation-realtime
+    readme: "every edit goes through"
+    wired:
+      - UserFormViewModel
+    tests:
+      - arcana-iosTests/Presentation/UserFormViewModelTests.swift
+  - id: validation-inline-errors
+    readme: "an invalid field gets a red outline"
+    wired:
+      - UserFormView
+    tests:
+      - arcana-iosTests/Presentation/UserFormViewModelTests.swift
+  - id: validation-save-gating
+    readme: "Save stays disabled until"
+    wired:
+      - UserFormViewModel
+    tests:
+      - arcana-iosTests/Presentation/UserFormViewModelTests.swift
+  - id: validation-name-rule
+    readme: "Required, 1–100 chars, letters, spaces"
+    wired:
+      - UserValidator
+    tests:
+      - arcana-iosTests/Domain/UserValidatorTests.swift
+  - id: validation-email-rule
+    readme: "Required, max 255 chars"
+    wired:
+      - UserValidator
+    tests:
+      - arcana-iosTests/Domain/UserValidatorTests.swift
+  # --- Analytics > Features ---
+  - id: analytics-event-tracking
+    readme: "Screen views, user actions, errors"
+    wired:
+      - PersistentAnalyticsTracker
+    tests:
+      - arcana-iosTests/Core/PersistentAnalyticsTrackerTests.swift
+  - id: analytics-performance
+    readme: "Local database query duration"
+    wired:
+      - UserLocalDaoImpl
+    tests:
+      - arcana-iosTests/Core/AnalyticsTests.swift
+  - id: analytics-errors
+    readme: "Comprehensive error logging with context"
+    wired:
+      - PersistentAnalyticsTracker
+    tests:
+      - arcana-iosTests/Core/PersistentAnalyticsTrackerTests.swift
+  - id: analytics-offline
+    readme: "Events persisted locally with SwiftData"
+    wired:
+      - AnalyticsEventEntity
+    tests:
+      - arcana-iosTests/Core/PersistentAnalyticsTrackerTests.swift
+  - id: analytics-session
+    readme: "Every event carries a session id"
+    wired:
+      - PersistentAnalyticsTracker
+    tests:
+      - arcana-iosTests/Core/PersistentAnalyticsTrackerTests.swift
+non_features:
+  - readme: "Alamofire, LRUCache and swift-dependencies are resolved with SPM"
+    reason: 建置工具，不是功能；每次 CI 的 xcodebuild -resolvePackageDependencies 即驗證
+  - readme: "Every CI build runs arch-qube"
+    reason: CI 流程描述；證據是 Jenkinsfile 的 arch-qube stage 與 tools/arch-check.sh
+  - readme: "Architecture diagrams (Mermaid sources"
+    reason: 文件導覽；docs/architecture/*.mmd 與 docs/diagrams/*.png 存在
+  - readme: "Domain Model Tests"
+    reason: Testing Highlights 描述測試套件本身，不是產品功能
+  - readme: "Validation Tests"
+    reason: 描述測試套件
+  - readme: "Service Tests"
+    reason: 描述測試套件
+  - readme: "Error Handling** - All error types"
+    reason: 描述測試套件（AppErrorTests / AppErrorExtendedTests）
+  - readme: "Mock Implementations"
+    reason: 描述測試套件
+  - readme: "Edge Cases"
+    reason: 描述測試套件
+  - readme: "Async Tests"
+    reason: 描述測試套件

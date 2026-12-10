@@ -2,13 +2,10 @@
 
 > A modern iOS application demonstrating **Clean Architecture**, **Offline-First** design, and **Analytics Tracking** with SwiftUI.
 
-[![Architecture Rating](.github/badges/architecture-rating-9-5-10-brightgreen-s-6ff57dcf.svg)](ARCHITECTURE_EVALUATION_V3.md)
-[![Grade](.github/badges/grade-a-yellow-svg-84c6158a.svg)](ARCHITECTURE_EVALUATION_V3.md)
-[![Production Ready](.github/badges/production-ready-success-svg-5c3c60d7.svg)](ARCHITECTURE_EVALUATION_V3.md)
 [![Swift](.github/badges/swift-5-9-orange-svg-ed9a4a77.svg)](https://swift.org)
 [![SwiftUI](.github/badges/swiftui-latest-blue-svg-6cfa63c9.svg)](https://developer.apple.com/xcode/swiftui/)
 [![Architecture](.github/badges/architecture-clean-green-svg-dcc90edb.svg)](https://blog.cleancoder.com/uncle-bob/2012/08/13/the-clean-architecture.html)
-[![License](.github/badges/license-mit-yellow-svg-7a4eb7dd.svg)](LICENSE)
+[![License](.github/badges/license-mit-yellow-svg-7a4eb7dd.svg)](#-license)
 
 <!-- agent-managed badges START -->
 <p align="center">
@@ -62,12 +59,12 @@
 
 ### 🚀 Latest Features
 
-- **📊 Pagination with Lazy Loading** - Efficient data loading with infinite scroll (10 items per page)
+- **📊 Pagination with Lazy Loading** - Infinite scroll; page size from `Pagination.DefaultPageSize` in `Config.plist` (default 6)
 - **📱 Real-time Statistics Banner** - Shows total users loaded and page progress
-- **🔍 Swift 6 Concurrency** - Full async/await with actor isolation and Sendable conformance
-- **📝 Swift Package Manager** - Modular architecture with SPM framework
-- **✅ SwiftUI Observation API** - Modern @Observable macro replacing Combine
-- **🎨 Modern Arcana Theme** - Professional purple gradient with mystical aesthetic
+- **🔍 Swift Concurrency** - async/await from the ViewModels down to the Alamofire API client (Swift 5 language mode; no custom actors, strict Swift 6 checking is not enabled)
+- **📝 Swift Package Manager** - Alamofire, LRUCache and swift-dependencies are resolved with SPM
+- **✅ SwiftUI Observation API** - ViewModels use the @Observable macro
+- **🎨 Modern Arcana Theme** - Purple gradient palette (`ArcanaTheme`, #667eea → #764ba2) shared by all views
 
 ---
 
@@ -76,25 +73,22 @@
 ### Core Functionality
 - ✅ **User Management** - Create, Read, Update, Delete operations
 - ✅ **Offline-First** - Full functionality without internet connection
-- ✅ **Auto-Sync** - Background synchronization when online
-- ✅ **Smart Caching** - LRU cache for optimal performance
-- ✅ **Pagination** - Efficient lazy loading with page navigation (10 items/page)
+- ✅ **Auto-Sync** - Changes made offline are queued and pushed when the network is restored
+- ✅ **Smart Caching** - In-memory LRU cache in front of SwiftData and the API
 - ✅ **Real-time Updates** - Reactive UI with SwiftUI Observation
 
 ### Advanced Features
-- 📊 **Analytics Tracking** - Comprehensive user behavior tracking with SwiftData
-- 🔄 **Background Sync** - Automatic sync when network restored
-- 📱 **Modern UI** - Beautiful SwiftUI interface with Arcana theme
+- 📊 **Analytics Tracking** - Screen, action and error events persisted locally with SwiftData
 - ✅ **Input Validation** - Real-time form validation with user-friendly errors
 - 🎯 **Type-Safe Navigation** - SwiftUI NavigationStack
 - 💾 **Persistent Storage** - SwiftData framework
 - 🌐 **RESTful API** - Alamofire + async/await
 - 🔍 **Network Logging** - Configurable request/response logging with JSON formatting
 - 🏗️ **MVVM + UDF** - Unidirectional Data Flow with Input/Output/Effect pattern
-- 🌍 **Internationalization** - Multi-language support (English, Chinese)
+- 🌍 **Internationalization** (Experimental) - `en` / `zh-Hans` string tables and an `L10n` key enum exist, but the views still use literal English strings, so the UI does not switch language yet
 - ⚙️ **Configuration Management** - Environment-specific configs with .plist files
-- 🏗️ **Architecture Compliance** - 67 automated rules validating Clean Architecture, Swift.org API Design, and Google Swift Style
-- 📝 **Comprehensive Documentation** - Auto-generated API docs and architecture diagrams
+- 🏗️ **Architecture Compliance** - Every CI build runs arch-qube (`--framework ios`) and fails below its gate; `tools/arch-check.sh` runs the same check locally
+- 📝 **Documentation** - Architecture diagrams (Mermaid sources in `docs/architecture/`, PNGs in `docs/diagrams/`)
 
 ---
 
@@ -223,15 +217,10 @@ Button("Load") {
 Text("\(viewModel.output.users.count) users")
 ```
 
-**Architecture Rating: 9.5/10** ⭐⭐⭐⭐⭐
-- **Status:** ✅ Production Ready
-- **Evaluation:** [Architecture Evaluation v3.0](ARCHITECTURE_EVALUATION_V3.md)
-
 **Key Benefits:**
-- ✅ **100% Consistent** - All ViewModels follow identical pattern
+- ✅ **Consistent** - All ViewModels follow the same Input/Output/Effect shape
 - ✅ **Perfect Encapsulation** - State wrapped in Output struct
 - ✅ **Clear Naming** - `input()` and `output` communicate purpose
-- ✅ **Structured Concurrency** - Native async/await, no unstructured Tasks
 - ✅ **Enforced Effect Handling** - Effects returned, not published
 - ✅ **Type-Safe** - Compiler-enforced action and effect types
 - ✅ **Testable** - Easy to snapshot state and verify effects
@@ -239,22 +228,20 @@ Text("\(viewModel.output.users.count) users")
 
 **Alternative Implementations:** Redux/TCA, MVI, Elm Architecture all implement the same UDF + Effect Management principles with different APIs.
 
-📖 See [ViewModel Pattern Documentation](docs/VIEWMODEL_PATTERN.md) for detailed implementation.
-
 #### 3. **Pagination with Lazy Loading**
 ```swift
 // Trigger pagination when last item appears
 .onAppear {
     if user.id == viewModel.displayedUsers.last?.id {
-        viewModel.send(.loadNextPage)
+        Task { await viewModel.input(.loadNextPage) }
     }
 }
 
 // Statistics Banner
 UserStatisticsBanner(
-    totalUsersLoaded: viewModel.users.count,
-    currentPage: viewModel.currentPage,
-    totalPages: viewModel.totalPages
+    totalUsersLoaded: viewModel.output.users.count,
+    currentPage: viewModel.output.currentPage,
+    ...
 )
 ```
 
@@ -266,8 +253,7 @@ final class ViewModel {
     @Dependency(\.analyticsTracker) var analyticsTracker
 
     func loadData() async {
-        analyticsTracker.trackEvent(.pageLoaded, params: [
-            "screen": "user_list",
+        analyticsTracker.trackEvent(.screenUserListViewed, params: [
             "page": currentPage
         ])
     }
@@ -275,16 +261,14 @@ final class ViewModel {
 ```
 
 #### 5. **Cache Management**
-- **LRU Cache** with configurable size (nicklockwood/LRUCache)
-- **Thread-safe** cache access
-- **Automatic cleanup** of stale entries
-- **Background sync** for cache updates
+- **LRU Cache** (nicklockwood/LRUCache) in front of SwiftData and the API
+- **Thread-safe** cache access (provided by LRUCache)
+- **Eviction** of least-recently-used entries
 
 #### 6. **Arcana UI Theme**
 - **Purple Gradient** backgrounds with mystical aesthetic
 - **Gold & Violet Accents** for interactive elements
-- **Custom Typography** with SF Pro
-- **Responsive Design** with Dark/Light mode support
+- **Custom Typography** with SF Pro (rounded design)
 
 ### 📊 View Architecture Diagrams
 
@@ -364,25 +348,18 @@ This application implements **production-ready input validation** following Appl
 
 ### Key Features
 
-#### ✨ Real-time Validation
-- Validation runs automatically as the user types
-- Uses `@Observable` for efficient state management
-- No manual validation triggers needed
-
-#### 🎯 User-Friendly Error Display
-- Errors shown only after user interacts with field
-- Clear, specific error messages
-- Visual indicators (red outline) on invalid fields
-- Supporting text below each field for guidance
+- **Real-time validation** - every edit goes through `UserFormViewModel` → `UserValidator`; no manual trigger
+- **Inline errors** - an invalid field gets a red outline and its message below it; an untouched empty form shows no errors
+- **Save gating** - Save stays disabled until first name, last name and email are filled in and valid
 
 #### 🔒 Validation Rules
 
 | Field | Rules | Error Messages |
 |-------|-------|----------------|
-| **First Name** | Required, max 100 chars | "First name is required"<br>"First name is too long (max 100 characters)" |
-| **Last Name** | Required, max 100 chars | "Last name is required"<br>"Last name is too long (max 100 characters)" |
-| **Email** | Required, RFC-compliant format | "Email is required"<br>"Invalid email address format"<br>"Email address is too long" |
-| **Avatar** | Valid URL | "Invalid avatar URL" |
+| **First Name / Last Name** | Required, 1–100 chars, letters, spaces, `-` and `'` only | "This field is required"<br>"Maximum 100 characters allowed"<br>"Invalid name format" |
+| **Email** | Required, max 255 chars, `name@domain.tld` format, no consecutive dots | "This field is required"<br>"Maximum 255 characters allowed"<br>"Invalid email address format" |
+
+The avatar URL field is optional and not validated.
 
 ### Implementation Pattern
 
@@ -407,8 +384,8 @@ final class UserFormViewModel {
 
     private(set) var state = Output()
 
-    func send(_ input: Input) {
-        switch input {
+    func input(_ action: Input) async -> Effect? {
+        switch action {
         case .updateFirstName(let value):
             state.firstName = value
             validateFirstName()
@@ -468,9 +445,7 @@ struct UserFormView: View {
 - ✅ **Separate validation state from UI** - Validation logic in ViewModel
 - ✅ **Use native TextField features** - Error messages and visual feedback
 - ✅ **Track user interaction** - Validation after first interaction
-- ✅ **Accessibility** - VoiceOver announces error states
-
-📖 See [UserFormView Input Validation Documentation](docs/USER_FORM_VALIDATION.md) for detailed implementation.
+- ✅ **Accessibility identifiers** - every form field has one, used by the UI tests
 
 ---
 
@@ -482,7 +457,7 @@ struct UserFormView: View {
 | **Language** | Swift 5.9+ | Modern, safe, performant |
 | **UI Framework** | SwiftUI | Declarative UI |
 | **Architecture** | Clean Architecture + MVVM | Maintainable, testable |
-| **Async** | async/await + Actors | Concurrency safety |
+| **Async** | async/await | Concurrency |
 | **DI** | swift-dependencies | Dependency injection |
 
 ### Data Layer
@@ -506,7 +481,8 @@ struct UserFormView: View {
 | Category | Technology | Purpose |
 |----------|-----------|---------|
 | **Unit Tests** | XCTest | Test framework |
-| **UI Tests** | SwiftUI Testing | View testing |
+| **Unit Tests (new)** | Swift Testing (`@Test`) | Test framework |
+| **UI Tests** | XCUITest | View testing |
 | **Async Testing** | XCTest async | Concurrency testing |
 
 ### Documentation
@@ -531,7 +507,7 @@ struct UserFormView: View {
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/yourusername/arcana-ios.git
+   git clone https://github.com/jrjohn/arcana-ios.git
    cd arcana-ios
    ```
 
@@ -650,13 +626,10 @@ open docs/diagrams/
 ### Manual Documentation
 
 - 📖 [Architecture Guide](docs/ARCHITECTURE.md) - Comprehensive architecture documentation
-- 🏗️ [ViewModel Pattern](docs/VIEWMODEL_PATTERN.md) - Input/Output/Effect pattern guide
-- ✅ [Input Validation](docs/USER_FORM_VALIDATION.md) - Form validation implementation
 - 🎨 [Mermaid Diagrams](docs/architecture/) - Source diagrams
-- 📊 [Pagination Guide](docs/PAGINATION.md) - Lazy loading implementation
 - ⚙️ [Configuration Guide](CONFIGURATION_GUIDE.md) - Environment-specific configuration management
-- 🌍 [Internationalization Guide](I18N_GUIDE.md) - Multi-language support
-- 🏗️ [Architecture Compliance](ARCHITECTURE_COMPLIANCE.md) - 67 automated rules (Clean Architecture, Swift.org API Design, Google Swift Style)
+- 🌍 [Internationalization Guide](I18N_GUIDE.md) - Multi-language support (experimental, see Features)
+- 🏗️ [Architecture Compliance](ARCHITECTURE_COMPLIANCE.md) - Earlier hand-written compliance notes; the enforced check is arch-qube in CI
 - 📝 [Configuration Migration](CONFIGURATION_MIGRATION.md) - Hardcoded values migration report
 - ♿ [Accessibility Identifiers](ACCESSIBILITY_IDENTIFIERS.md) - UI testing accessibility guide
 - 🎯 [Architecture Evaluation](ARCHITECTURE_EVALUATION.md) - Comprehensive pros/cons analysis of the architecture
@@ -782,30 +755,24 @@ After running tests, an **interactive HTML coverage report** is automatically ge
 - 🔍 Sortable tables
 
 #### Coverage Summary
-- **Overall**: 26.42% (2,540 / 9,614 lines)
-- **Unit Tests**: 94.84% coverage (arcana-iosTests)
-- **UI Tests**: 100% coverage (arcana-iosUITests)
-- **Domain Layer**: ~90% (User, UserValidator)
-- **ViewModels**: ~90% (MainViewModel, UserListViewModel, UserFormViewModel)
-- **Test Status**: ✅ All tests passing
 
-See [COVERAGE_ANALYSIS.md](COVERAGE_ANALYSIS.md) for detailed recommendations on improving coverage.
+Measured 2026-12-10 on main + this branch (`xcodebuild test -only-testing:arcana-iosTests`, iPhone 17 simulator, Xcode 27.2):
+
+- **Unit tests**: 322 tests in 35 suites, all passing
+- **App target (`arcana-ios.app`) line coverage from unit tests**: 37.2% (2,956 / 7,945 lines) — SwiftUI views are mostly exercised by the UI tests, not counted here
+- CI (Jenkins) runs the full scheme, unit + UI tests, on every build and publishes coverage to SonarQube
 
 ### Test Structure
 
 ```
 arcana-iosTests/
-├── Domain/
-│   ├── UserTests.swift (20+ tests)
-│   ├── UserValidatorTests.swift (25+ tests)
-│   └── UserServiceImplTests.swift (20+ tests)
-├── Core/
-│   ├── AppErrorTests.swift (25+ tests)
-│   └── AnalyticsTests.swift (15+ tests)
-├── Mocks/
-│   ├── MockAnalyticsTracker.swift
-│   └── MockUserRepository.swift
-└── ComprehensiveCoverageTests.swift (30+ tests)
+├── Core/          AppError, Analytics, PersistentAnalyticsTracker, ApiService, NetworkLogger, Extensions
+├── Domain/        User, UserValidator, UserServiceImpl
+├── Presentation/  MainViewModel, UserListViewModel, UserFormViewModel, ArcanaTheme
+├── Mocks/         Mock DAOs, repository and analytics tracker
+├── OfflineFirstUserRepositoryTests.swift   cache / local / remote / offline queue + sync
+├── AppRouteTests.swift, AppConfigurationTests.swift, ComprehensiveCoverageTests.swift
+arcana-iosUITests/  XCUITest end-to-end flows
 ```
 
 ### Testing Highlights
@@ -816,21 +783,21 @@ arcana-iosTests/
 - ✅ **Error Handling** - All error types, URLError conversion, HTTP mapping
 - ✅ **Mock Implementations** - High-quality test doubles for dependencies
 - ✅ **Edge Cases** - Unicode, boundaries, empty values, pagination limits
-- ✅ **Async Tests** - Proper async/await testing with Swift 6 concurrency
+- ✅ **Async Tests** - async/await tests with Swift Testing
 
 ---
 
 ## 📊 Analytics
 
-This app includes a **production-ready analytics system** using SwiftData:
+This app includes an **on-device analytics system** using SwiftData:
 
 ### Features
 
 - ✅ **Event Tracking** - Screen views, user actions, errors
-- ✅ **Performance Metrics** - Page load times, operation duration
+- ✅ **Performance Metrics** - Local database query duration (`database_query_duration`)
 - ✅ **Error Tracking** - Comprehensive error logging with context
 - ✅ **Offline Support** - Events persisted locally with SwiftData
-- ✅ **Session Tracking** - User session management
+- ✅ **Session Tracking** - Every event carries a session id; `startNewSession()` rotates it
 
 ### Usage Example
 
@@ -857,7 +824,7 @@ final class UserListViewModel {
     private func loadUsers() async {
         do {
             let users = try await userService.getUsers()
-            analyticsTracker.trackEvent(.pageLoaded, params: [
+            analyticsTracker.trackEvent(.screenUserListViewed, params: [
                 "count": users.count
             ])
         } catch {
@@ -875,11 +842,10 @@ ViewModels
 PersistentAnalyticsTracker
     ↓
 SwiftData (Local Storage)
-    ↓
-Background Sync (when online)
-    ↓
-Analytics API
 ```
+
+Events are stored on the device only. `markEventsSynced(_:)` exists for a future uploader, but no
+upload to an analytics server is implemented.
 
 ---
 
@@ -914,7 +880,6 @@ Contributions are welcome! Please follow these guidelines:
 - [ ] New tests added for new features
 - [ ] Documentation updated
 - [ ] No build warnings
-- [ ] Swift 6 concurrency compliance
 
 ---
 
@@ -959,8 +924,8 @@ SOFTWARE.
 
 ## 📞 Contact & Support
 
-- **Issues**: [GitHub Issues](https://github.com/yourusername/arcana-ios/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/yourusername/arcana-ios/discussions)
+- **Issues**: [GitHub Issues](https://github.com/jrjohn/arcana-ios/issues)
+- **Discussions**: [GitHub Discussions](https://github.com/jrjohn/arcana-ios/discussions)
 - **Documentation**: [Architecture Guide](docs/ARCHITECTURE.md)
 
 ---
