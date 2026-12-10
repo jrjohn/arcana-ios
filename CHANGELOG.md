@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.1](https://github.com/jrjohn/arcana-ios/compare/v1.3.0...v1.3.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **deps:** update dependency jrjohn/arcana-arch-qube to v0.7.0 ([#43](https://github.com/jrjohn/arcana-ios/issues/43)) ([47e4fb0](https://github.com/jrjohn/arcana-ios/commit/47e4fb05199267d4b6e1c019aaf2b1578c533605))
+
 ## [1.3.0](https://github.com/jrjohn/arcana-ios/compare/v1.2.1...v1.3.0) (2026-11-25)
 
 
