@@ -80,6 +80,12 @@ final class NetworkLogger: EventMonitor {
     // MARK: - Private Methods
 
     private func logRequest(_ request: URLRequest) {
+        log(formatRequest(request), level: .info)
+    }
+
+    /// Builds the request log entry: URL, method, headers (sensitive ones redacted) and
+    /// the body, pretty-printed when it is JSON.
+    func formatRequest(_ request: URLRequest) -> String {
         var logMessage = "\n🚀 REQUEST"
         logMessage += "\n├─ URL: \(request.url?.absoluteString ?? "N/A")"
         logMessage += "\n├─ Method: \(request.httpMethod ?? "N/A")"
@@ -107,7 +113,7 @@ final class NetworkLogger: EventMonitor {
             logMessage += "\n└─ Body: None"
         }
 
-        log(logMessage, level: .info)
+        return logMessage
     }
 
     private func logResponse<Value>(_ response: DataResponse<Value, AFError>) {
@@ -185,7 +191,7 @@ final class NetworkLogger: EventMonitor {
         log(logMessage, level: logLevel)
     }
 
-    private func sanitizeHeaderValue(key: String, value: String) -> String {
+    func sanitizeHeaderValue(key: String, value: String) -> String {
         let sensitiveHeaders = ["Authorization", "Cookie", "Set-Cookie", "X-API-Key", "API-Key"]
 
         if sensitiveHeaders.contains(where: { key.caseInsensitiveCompare($0) == .orderedSame }) {
