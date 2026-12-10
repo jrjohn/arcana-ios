@@ -23,7 +23,9 @@ pipeline {
         // executors during the Renovate wave, hit the old 120-min cap in "Arch Qube Metrics" and was
         // ABORTED with every check green — then sat unnoticed for 6 days.
         timeout(time: 8, unit: 'HOURS')
-        disableConcurrentBuilds()
+        // PR builds: a newer push aborts the older build (frees executors + locks; Renovate PRs stacked 5 builds 2026-12-09).
+        // main / release branches: abortPrevious=false -> queue, never cut a release/sign/push midway.
+        disableConcurrentBuilds(abortPrevious: env.CHANGE_ID != null)
         buildDiscarder(logRotator(numToKeepStr: '10', artifactNumToKeepStr: '1'))
         timestamps()
     }
