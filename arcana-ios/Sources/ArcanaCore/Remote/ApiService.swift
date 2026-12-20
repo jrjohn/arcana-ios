@@ -20,12 +20,18 @@ final class ApiService {
 
     // MARK: - Initialization
 
-    init(baseURL: String? = nil, config: AppConfiguration = .shared) {
+    /// - Parameter sessionConfiguration: transport configuration; tests pass one with a stub
+    ///   `URLProtocol` so the real request/decoding path runs without the network.
+    init(
+        baseURL: String? = nil,
+        config: AppConfiguration = .shared,
+        sessionConfiguration: URLSessionConfiguration = .default
+    ) {
         self.config = config
         self.baseURL = baseURL ?? config.apiBaseURL
 
         // Configure session with interceptors and retry policy
-        let configuration = URLSessionConfiguration.default
+        let configuration = sessionConfiguration
         configuration.timeoutIntervalForRequest = config.apiTimeout
         configuration.timeoutIntervalForResource = config.apiTimeout
 

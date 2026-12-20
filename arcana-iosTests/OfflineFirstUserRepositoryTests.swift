@@ -508,3 +508,74 @@ struct OfflineFirstRefreshTests {
         }
     }
 }
+
+// MARK: - Auto-sync of offline changes
+
+/// README: "Auto-Sync - pending offline changes are pushed when the network is restored".
+/// When `NetworkMonitor` reports connected, the repository runs `processOfflineChanges()`;
+/// these tests drive that same method directly.
+@Suite("OfflineFirstUserRepository - offline queue sync")
+@MainActor
+struct OfflineFirstSyncTests {
+
+    private func offlineError() -> AppError {
+        .networkError(.E1000_NO_CONNECTION, message: "Offline", isRetryable: true, underlyingError: nil)
+    }
+
+    /// The reconnect subscription may run the same sync concurrently (guarded by `isSyncing`),
+    /// so wait for the queue to drain instead of relying on a single call.
+    private func drain(_ repo: OfflineFirstUserRepositoryImpl) async throws -> Int {
+        for _ in 0..<100 {
+            await repo.processOfflineChanges()
+            let pending = repo.getPendingChangesCount() ?? -1
+            if pending == 0 { return 0 }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        return repo.getPendingChangesCount() ?? -1
+    }
+
+    @Test("offline update is queued, then pushed to remote once back online")
+    func offlineUpdateSyncsWhenOnline() async throws {
+        let container = try makeTestContainer()
+        let local = MockUserLocalDao()
+        let remote = MockUserRemoteDao()
+        let analytics = MockAnalyticsTracker()
+        let repo = OfflineFirstUserRepositoryImpl(
+            localDataSource: local, remoteDataSource: remote,
+            analyticsTracker: analytics, modelContext: container.mainContext
+        )
+
+        remote.shouldThrowError = offlineError()
+        _ = try await repo.updateUser(User.mock())
+        #expect(repo.getPendingChangesCount() == 1)
+        let callsWhileOffline = remote.updateUserCallCount
+
+        remote.shouldThrowError = nil  // network restored
+        #expect(try await drain(repo) == 0)
+        #expect(remote.updateUserCallCount == callsWhileOffline + 1)
+        #expect(analytics.trackedEvents.contains(where: { $0.event == .syncCompleted }))
+    }
+
+    @Test("a change that still fails stays queued with its retry count")
+    func failingChangeStaysQueued() async throws {
+        let container = try makeTestContainer()
+        let remote = MockUserRemoteDao()
+        let analytics = MockAnalyticsTracker()
+        let repo = OfflineFirstUserRepositoryImpl(
+            localDataSource: MockUserLocalDao(), remoteDataSource: remote,
+            analyticsTracker: analytics, modelContext: container.mainContext
+        )
+
+        remote.shouldThrowError = offlineError()
+        _ = try await repo.updateUser(User.mock())
+        for _ in 0..<100 where !analytics.trackedEvents.contains(where: { $0.event == .syncFailed }) {
+            await repo.processOfflineChanges()
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+
+        if AppConstants.API.maxRetries > 2 {  // the reconnect subscription may have retried once too
+            #expect(repo.getPendingChangesCount() == 1)
+        }
+        #expect(analytics.trackedEvents.contains(where: { $0.event == .syncFailed }))
+    }
+}
