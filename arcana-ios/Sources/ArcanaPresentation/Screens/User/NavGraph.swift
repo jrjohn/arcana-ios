@@ -286,7 +286,7 @@ private struct UserDetailView: View {
                 .padding(.vertical, ArcanaTheme.Spacing.lg)
             }
         }
-        .navigationTitle("User Details")
+        .navigationTitle(L10n.UserDetail.title.localized)
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -305,7 +305,7 @@ private struct UserDetailView: View {
                 .foregroundColor(ArcanaTheme.Colors.textPrimary)
 
             // ID Badge
-            Text("ID: \(user.id)")
+            Text(L10n.UserDetail.userID.localized(user.id))
                 .font(ArcanaTheme.Typography.caption)
                 .foregroundColor(.secondary)
                 .padding(.horizontal, 12)
@@ -324,7 +324,7 @@ private struct UserDetailView: View {
             HStack {
                 Image(systemName: "person.fill")
                     .foregroundStyle(ArcanaTheme.Colors.primaryPurple)
-                Text("Personal Information")
+                Text(L10n.UserDetail.personalInformation.localized)
                     .font(ArcanaTheme.Typography.headline)
                     .fontWeight(.semibold)
                 Spacer()
@@ -336,7 +336,7 @@ private struct UserDetailView: View {
             VStack(spacing: 0) {
                 InfoRow(
                     icon: "envelope.fill",
-                    label: "Email",
+                    label: L10n.UserForm.emailLabel.localized,
                     value: user.email,
                     iconColor: ArcanaTheme.Colors.accentBlue
                 )
@@ -346,7 +346,7 @@ private struct UserDetailView: View {
 
                 InfoRow(
                     icon: "person.text.rectangle.fill",
-                    label: "First Name",
+                    label: L10n.UserForm.firstNameLabel.localized,
                     value: user.firstName,
                     iconColor: ArcanaTheme.Colors.accentGreen
                 )
@@ -356,7 +356,7 @@ private struct UserDetailView: View {
 
                 InfoRow(
                     icon: "person.text.rectangle.fill",
-                    label: "Last Name",
+                    label: L10n.UserForm.lastNameLabel.localized,
                     value: user.lastName,
                     iconColor: ArcanaTheme.Colors.accentGold
                 )
@@ -374,7 +374,7 @@ private struct UserDetailView: View {
             HStack {
                 Image(systemName: "info.circle.fill")
                     .foregroundStyle(ArcanaTheme.Colors.primaryPurple)
-                Text("Additional Information")
+                Text(L10n.UserDetail.additionalInformation.localized)
                     .font(ArcanaTheme.Typography.headline)
                     .fontWeight(.semibold)
                 Spacer()
@@ -386,8 +386,8 @@ private struct UserDetailView: View {
             VStack(spacing: 0) {
                 InfoRow(
                     icon: "photo.fill",
-                    label: "Avatar URL",
-                    value: user.avatar.isEmpty ? "No avatar" : user.avatar,
+                    label: L10n.UserDetail.avatarURL.localized,
+                    value: user.avatar.isEmpty ? L10n.UserDetail.noAvatar.localized : user.avatar,
                     iconColor: ArcanaTheme.Colors.primaryPurple
                 )
 
@@ -396,7 +396,7 @@ private struct UserDetailView: View {
 
                 InfoRow(
                     icon: "calendar.badge.plus",
-                    label: "Created",
+                    label: L10n.UserDetail.created.localized,
                     value: formatDate(user.createdAt),
                     iconColor: ArcanaTheme.Colors.accentGreen
                 )
@@ -406,7 +406,7 @@ private struct UserDetailView: View {
 
                 InfoRow(
                     icon: "calendar.badge.clock",
-                    label: "Updated",
+                    label: L10n.UserDetail.updated.localized,
                     value: formatDate(user.updatedAt),
                     iconColor: ArcanaTheme.Colors.accentBlue
                 )
@@ -427,7 +427,7 @@ private struct UserDetailView: View {
                 HStack {
                     Image(systemName: "pencil.circle.fill")
                         .font(.system(size: 20))
-                    Text("Edit User")
+                    Text(L10n.UserForm.editTitle.localized)
                         .font(ArcanaTheme.Typography.headline)
                 }
                 .frame(maxWidth: .infinity)
@@ -444,7 +444,7 @@ private struct UserDetailView: View {
                     HStack {
                         Image(systemName: "photo.circle.fill")
                             .font(.system(size: 20))
-                        Text("View Full Avatar")
+                        Text(L10n.UserDetail.viewFullAvatar.localized)
                             .font(ArcanaTheme.Typography.headline)
                     }
                     .frame(maxWidth: .infinity)
@@ -469,7 +469,7 @@ private struct UserDetailView: View {
     // MARK: - Helper Methods
 
     private func formatDate(_ date: Date?) -> String {
-        guard let date = date else { return "N/A" }
+        guard let date = date else { return L10n.Common.notAvailable.localized }
         let formatter = DateFormatter()
         formatter.dateStyle = .medium
         formatter.timeStyle = .short
@@ -516,16 +516,16 @@ private struct SettingsView: View {
     
     var body: some View {
         List {
-            Section("About") {
+            Section(L10n.Settings.about.localized) {
                 HStack {
-                    Text("Version")
+                    Text(L10n.Settings.version.localized)
                     Spacer()
                     Text("1.0.0")
                         .foregroundColor(.secondary)
                 }
             }
         }
-        .navigationTitle("Settings")
+        .navigationTitle(L10n.Settings.title.localized)
         .navigationBarTitleDisplayMode(.inline)
     }
 }

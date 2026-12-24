@@ -59,6 +59,24 @@ struct UserValidator {
                 )
             }
         }
+
+        /// Localized text shown under the form field
+        var userMessage: String {
+            switch self {
+            case .invalidEmail:
+                return L10n.Validation.invalidEmail.localized
+            case .invalidName:
+                return L10n.Validation.invalidName.localized
+            case .fieldTooLong(_, let max):
+                return L10n.Validation.tooLong.localized(max)
+            case .fieldTooShort(_, let min):
+                return L10n.Validation.tooShort.localized(min)
+            case .requiredField:
+                return L10n.Validation.required.localized
+            case .invalidFormat:
+                return appError.userMessage
+            }
+        }
     }
     
     // MARK: - Validation Rules
@@ -178,7 +196,7 @@ extension UserValidator {
         case .success:
             return .valid
         case .failure(let error):
-            return .invalid(error.appError.message)
+            return .invalid(error.userMessage)
         }
     }
     
@@ -188,7 +206,7 @@ extension UserValidator {
         case .success:
             return .valid
         case .failure(let error):
-            return .invalid(error.appError.message)
+            return .invalid(error.userMessage)
         }
     }
 }

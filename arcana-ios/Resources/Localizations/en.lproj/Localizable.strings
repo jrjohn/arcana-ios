@@ -2,7 +2,7 @@
   Localizable.strings - English
   arcana-ios
 
-  English localization strings
+  Strings with a count (plurals) are in Localizable.stringsdict.
 */
 
 // MARK: - Common
@@ -11,70 +11,138 @@
 "common.save" = "Save";
 "common.delete" = "Delete";
 "common.edit" = "Edit";
-"common.add" = "Add";
 "common.create" = "Create";
-"common.update" = "Update";
 "common.refresh" = "Refresh";
-"common.loading" = "Loading...";
 "common.error" = "Error";
 "common.retry" = "Retry";
-"common.close" = "Close";
-"common.done" = "Done";
-"common.back" = "Back";
+"common.not_available" = "N/A";
 
 // MARK: - Main Screen
+"main.home" = "Home";
 "main.title" = "Arcana";
 "main.subtitle" = "Mystical User Management";
 "main.manage_users" = "Manage Users";
-"main.welcome_message" = "Welcome to Arcana - Your mystical gateway to user management";
+"main.total_users" = "Total Users";
+"main.load_count_failed" = "Failed to load user count";
 
 // MARK: - User List
 "user_list.title" = "Users";
+"user_list.add_user" = "Add User";
 "user_list.search_placeholder" = "Search users...";
-"user_list.empty_state" = "No Users Found";
-"user_list.empty_state_message" = "Add your first user to get started";
-"user_list.offline_mode" = "Offline Mode";
-"user_list.sync_pending" = "%d changes pending";
-"user_list.sync_now" = "Sync Now";
+"user_list.clear_search" = "Clear Search";
+"user_list.loading" = "Loading users...";
+"user_list.empty" = "No users available";
+"user_list.empty_search" = "No users found matching '%@'";
 "user_list.delete_confirm_title" = "Delete User";
-"user_list.delete_confirm_message" = "Are you sure you want to delete %@? This action cannot be undone.";
-"user_list.total_users" = "%d users loaded";
-"user_list.page" = "Page %d of %d";
+"user_list.delete_confirm_message" = "Are you sure you want to delete %@?";
+"user_list.total_loaded" = "Total Users Loaded";
+"user_list.page_progress" = "Page Progress";
+"user_list.page_progress_value" = "%1$lld / %2$lld";
+"user_list.refreshed" = "Users refreshed successfully";
+"user_list.deleted" = "User deleted successfully";
+"user_list.synced" = "Sync completed successfully";
+"user_list.card_created" = "Created %@";
+
+// MARK: - Sync Banner
+"sync.offline" = "Offline Mode";
+"sync.syncing" = "Syncing...";
+"sync.connected" = "Connected";
+"sync.action" = "Sync";
+
+// MARK: - User Detail
+"user_detail.title" = "User Details";
+"user_detail.user_id" = "ID: %@";
+"user_detail.personal_information" = "Personal Information";
+"user_detail.additional_information" = "Additional Information";
+"user_detail.avatar_url" = "Avatar URL";
+"user_detail.no_avatar" = "No avatar";
+"user_detail.created" = "Created";
+"user_detail.updated" = "Updated";
+"user_detail.view_full_avatar" = "View Full Avatar";
 
 // MARK: - User Form
 "user_form.create_title" = "Create User";
 "user_form.edit_title" = "Edit User";
-"user_form.create_button" = "Create";
-"user_form.save_button" = "Save";
-
 "user_form.first_name_label" = "First Name";
 "user_form.first_name_placeholder" = "Enter first name";
-
+"user_form.first_name_initial" = "F";
 "user_form.last_name_label" = "Last Name";
 "user_form.last_name_placeholder" = "Enter last name";
-
+"user_form.last_name_initial" = "L";
 "user_form.email_label" = "Email";
 "user_form.email_placeholder" = "Enter email address";
-
 "user_form.avatar_label" = "Avatar URL (Optional)";
 "user_form.avatar_placeholder" = "https://example.com/avatar.jpg";
 
+// MARK: - Settings
+"settings.title" = "Settings";
+"settings.about" = "About";
+"settings.version" = "Version";
+
 // MARK: - Validation Errors
-"validation.first_name_required" = "First name is required";
-"validation.last_name_required" = "Last name is required";
-"validation.email_required" = "Email is required";
-"validation.email_invalid" = "Please enter a valid email address";
+"validation.required" = "This field is required";
+"validation.invalid_email" = "Invalid email address format";
+"validation.invalid_name" = "Invalid name format";
 
-// MARK: - Network Errors
-"network_error.no_connection" = "No internet connection";
-"network_error.timeout" = "Request timed out";
-"network_error.server_error" = "Server error occurred";
-"network_error.not_found" = "Resource not found";
-"network_error.unauthorized" = "Unauthorized access";
-"network_error.unknown" = "An unknown error occurred";
+// MARK: - Error Recovery
+"recovery.check_connection" = "Check your internet connection and try again";
+"recovery.correct_fields" = "Please correct the highlighted fields";
+"recovery.sign_in_again" = "Please sign in again";
+"recovery.try_again" = "Please try again";
 
-// MARK: - Analytics Events
-"analytics.user_created" = "User created successfully";
-"analytics.user_updated" = "User updated successfully";
-"analytics.user_deleted" = "User deleted successfully";
-"analytics.screen_viewed" = "Screen viewed";
+// MARK: - Error Codes (key = "error." + ErrorCode case name)
+"error.E1000_NO_CONNECTION" = "No internet connection available";
+"error.E1001_CONNECTION_TIMEOUT" = "Connection attempt timed out";
+"error.E1002_UNKNOWN_HOST" = "Unable to resolve host address";
+"error.E1003_NETWORK_IO" = "Network I/O error occurred";
+"error.E1004_SSL_ERROR" = "SSL/TLS connection error";
+"error.E1005_INVALID_RESPONSE" = "Invalid response from server";
+"error.E1006_REQUEST_CANCELLED" = "Request was cancelled";
+"error.E2000_VALIDATION_FAILED" = "Validation failed";
+"error.E2001_INVALID_EMAIL" = "Invalid email address format";
+"error.E2002_INVALID_NAME" = "Invalid name format";
+"error.E2003_REQUIRED_FIELD" = "Required field is missing";
+"error.E2004_FIELD_TOO_LONG" = "Field exceeds maximum length";
+"error.E2005_FIELD_TOO_SHORT" = "Field is below minimum length";
+"error.E2006_INVALID_FORMAT" = "Invalid field format";
+"error.E2007_INVALID_RANGE" = "Value is out of valid range";
+"error.E3000_SERVER_ERROR" = "Server error occurred";
+"error.E3001_BAD_REQUEST" = "Invalid request to server";
+"error.E3002_NOT_FOUND" = "Resource not found";
+"error.E3003_SERVICE_UNAVAILABLE" = "Service temporarily unavailable";
+"error.E3004_RATE_LIMITED" = "Too many requests, please try again later";
+"error.E3005_INTERNAL_SERVER_ERROR" = "Internal server error";
+"error.E3006_GATEWAY_TIMEOUT" = "Gateway timeout";
+"error.E4000_AUTH_REQUIRED" = "Authentication required";
+"error.E4001_UNAUTHORIZED" = "Unauthorized access";
+"error.E4002_FORBIDDEN" = "Access forbidden";
+"error.E4003_SESSION_EXPIRED" = "Session has expired";
+"error.E4004_TOKEN_INVALID" = "Authentication token is invalid";
+"error.E4005_TOKEN_EXPIRED" = "Authentication token has expired";
+"error.E5000_DATA_CONFLICT" = "Data conflict detected";
+"error.E5001_STALE_DATA" = "Data is stale and needs refresh";
+"error.E5002_DUPLICATE_ENTRY" = "Duplicate entry detected";
+"error.E5003_CONSTRAINT_VIOLATION" = "Data constraint violation";
+"error.E5004_DATA_NOT_FOUND" = "Requested data not found";
+"error.E5005_DATA_CORRUPTED" = "Data corruption detected";
+"error.E6000_DATABASE_ERROR" = "Database error occurred";
+"error.E6001_QUERY_FAILED" = "Database query failed";
+"error.E6002_TRANSACTION_FAILED" = "Database transaction failed";
+"error.E6003_MIGRATION_FAILED" = "Database migration failed";
+"error.E6004_SAVE_FAILED" = "Failed to save data";
+"error.E6005_FETCH_FAILED" = "Failed to fetch data";
+"error.E9000_UNKNOWN" = "Unknown error occurred";
+"error.E9001_UNEXPECTED_STATE" = "Unexpected application state";
+"error.E9002_NULL_POINTER" = "Unexpected nil value";
+"error.E9003_SERIALIZATION_ERROR" = "Failed to serialize data";
+"error.E9004_DESERIALIZATION_ERROR" = "Failed to deserialize data";
+"error.E9005_CONFIGURATION_ERROR" = "Configuration error";
+"error.W1000_SLOW_CONNECTION" = "Slow connection detected";
+"error.W1001_OFFLINE_MODE" = "Operating in offline mode";
+"error.W1002_SYNC_PENDING" = "Synchronization pending";
+"error.W2000_INCOMPLETE_DATA" = "Data is incomplete";
+"error.W2001_DEPRECATED_FORMAT" = "Data format is deprecated";
+"error.W2002_PARTIAL_SUCCESS" = "Operation partially succeeded";
+"error.W3000_STALE_CACHE" = "Cache data is stale";
+"error.W3001_PARTIAL_SYNC" = "Partial synchronization completed";
+"error.W3002_DATA_TRUNCATED" = "Data was truncated";

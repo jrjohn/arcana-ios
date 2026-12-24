@@ -230,9 +230,7 @@ If needed in the future, consider migrating:
    - `OfflineFirstUserRepository.swift:38` - LRUCache initialization
    - Consider adding default size parameter to configuration
 
-3. **View localization** (separate task)
-   - Migrate hardcoded strings to L10n system
-   - Already have i18n infrastructure in place
+3. **View localization** - done, see `I18N_GUIDE.md`
 
 ## Documentation
 

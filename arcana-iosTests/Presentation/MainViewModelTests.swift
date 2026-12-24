@@ -139,7 +139,7 @@ struct MainViewModelTests {
 
         #expect(viewModel.output.userCount == 0)
         #expect(viewModel.output.isLoading == false)
-        #expect(viewModel.output.errorMessage != nil)
+        #expect(viewModel.output.errorMessage == LocalizedKey("error.E1000_NO_CONNECTION").localized)
         #expect(viewModel.hasError == true)
         #expect(mockTracker.trackedAppErrors.count > 0)
     }

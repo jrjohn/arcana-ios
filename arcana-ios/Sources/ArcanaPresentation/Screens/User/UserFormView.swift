@@ -36,7 +36,7 @@ struct UserFormView: View {
                     VStack(spacing: ArcanaTheme.Spacing.md) {
                         // First Name
                         FormField(
-                            title: "First Name",
+                            title: L10n.UserForm.firstNameLabel.localized,
                             text: Binding(
                                 get: { viewModel.output.user.firstName },
                                 set: { newValue in
@@ -46,14 +46,14 @@ struct UserFormView: View {
                                 }
                             ),
                             error: viewModel.output.validationErrors.firstNameError,
-                            placeholder: "Enter first name",
+                            placeholder: L10n.UserForm.firstNamePlaceholder.localized,
                             keyboardType: .default
                         )
                         .accessibilityIdentifier("FirstNameField")
 
                         // Last Name
                         FormField(
-                            title: "Last Name",
+                            title: L10n.UserForm.lastNameLabel.localized,
                             text: Binding(
                                 get: { viewModel.output.user.lastName },
                                 set: { newValue in
@@ -63,14 +63,14 @@ struct UserFormView: View {
                                 }
                             ),
                             error: viewModel.output.validationErrors.lastNameError,
-                            placeholder: "Enter last name",
+                            placeholder: L10n.UserForm.lastNamePlaceholder.localized,
                             keyboardType: .default
                         )
                         .accessibilityIdentifier("LastNameField")
 
                         // Email
                         FormField(
-                            title: "Email",
+                            title: L10n.UserForm.emailLabel.localized,
                             text: Binding(
                                 get: { viewModel.output.user.email },
                                 set: { newValue in
@@ -80,14 +80,14 @@ struct UserFormView: View {
                                 }
                             ),
                             error: viewModel.output.validationErrors.emailError,
-                            placeholder: "Enter email address",
+                            placeholder: L10n.UserForm.emailPlaceholder.localized,
                             keyboardType: .emailAddress
                         )
                         .accessibilityIdentifier("EmailField")
 
                         // Avatar URL (Optional)
                         FormField(
-                            title: "Avatar URL (Optional)",
+                            title: L10n.UserForm.avatarLabel.localized,
                             text: Binding(
                                 get: { viewModel.output.user.avatar },
                                 set: { newValue in
@@ -97,7 +97,7 @@ struct UserFormView: View {
                                 }
                             ),
                             error: nil,
-                            placeholder: "https://example.com/avatar.jpg",
+                            placeholder: L10n.UserForm.avatarPlaceholder.localized,
                             keyboardType: .URL
                         )
                         .accessibilityIdentifier("AvatarField")
@@ -148,14 +148,14 @@ struct UserFormView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
-                Button("Cancel") {
+                Button(L10n.Common.cancel.localized) {
                     dismiss()
                 }
                 .accessibilityIdentifier("CancelButton")
             }
         }
-        .alert("Error", isPresented: $showingError, presenting: errorToShow) { error in
-            Button("OK", role: .cancel) { }
+        .alert(L10n.Common.error.localized, isPresented: $showingError, presenting: errorToShow) { error in
+            Button(L10n.Common.ok.localized, role: .cancel) { }
         } message: { error in
             Text(error.localizedDescription)
         }
@@ -191,9 +191,9 @@ struct UserFormView: View {
             return nil
         }
         return User(
-            email: viewModel.output.user.email.isEmpty ? "preview@example.com" : viewModel.output.user.email,
-            firstName: viewModel.output.user.firstName.isEmpty ? "F" : viewModel.output.user.firstName,
-            lastName: viewModel.output.user.lastName.isEmpty ? "L" : viewModel.output.user.lastName,
+            email: viewModel.output.user.email,
+            firstName: viewModel.output.user.firstName.isEmpty ? L10n.UserForm.firstNameInitial.localized : viewModel.output.user.firstName,
+            lastName: viewModel.output.user.lastName.isEmpty ? L10n.UserForm.lastNameInitial.localized : viewModel.output.user.lastName,
             avatar: viewModel.output.user.avatar
         )
     }

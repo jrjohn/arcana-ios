@@ -37,7 +37,14 @@ enum AppError: Error {
         }
     }
     
-    /// User-friendly error message
+    /// Localized text for the UI. Validation errors carry a field-level text of their own
+    /// (`UserValidator.ValidationError.userMessage`).
+    var userMessage: String {
+        errorCode.localizationKey.localized
+    }
+
+    /// English diagnostic message for logs and analytics; may hold a raw server response.
+    /// The UI shows `userMessage` instead.
     var message: String {
         switch self {
         case .networkError(_, let message, _, _),
@@ -187,11 +194,11 @@ enum AppError: Error {
 // MARK: - LocalizedError Conformance
 extension AppError: LocalizedError {
     var errorDescription: String? {
-        return "[\(errorCode.code)] \(message)"
+        return "[\(errorCode.code)] \(userMessage)"
     }
     
     var failureReason: String? {
-        return errorCode.description
+        return userMessage
     }
     
     var recoverySuggestion: String? {
@@ -200,13 +207,13 @@ extension AppError: LocalizedError {
         // no-connection errors are always retryable.)
         switch self {
         case .networkError(.E1000_NO_CONNECTION, _, _, _):
-            return "Check your internet connection and try again"
+            return L10n.Recovery.checkConnection.localized
         case .validationError:
-            return "Please correct the highlighted fields"
+            return L10n.Recovery.correctFields.localized
         case .authError(.E4003_SESSION_EXPIRED, _):
-            return "Please sign in again"
+            return L10n.Recovery.signInAgain.localized
         default:
-            return isRetryable ? "Please try again" : nil
+            return isRetryable ? L10n.Recovery.tryAgain.localized : nil
         }
     }
 }

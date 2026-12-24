@@ -95,7 +95,8 @@ struct UserListViewModelTests {
         try? await Task.sleep(for: .milliseconds(200))
 
         #expect(viewModel.output.users.isEmpty)
-        #expect(viewModel.output.errorMessage != nil)
+        // The localized text of the code, not the raw "No connection"
+        #expect(viewModel.output.errorMessage == LocalizedKey("error.E1000_NO_CONNECTION").localized)
         if case .showError = effect {
             // expected
         } else {
@@ -375,6 +376,7 @@ struct UserListViewModelTests {
         await viewModel.input(.search("nonexistent"))
         let searchMessage = viewModel.emptyStateMessage
         #expect(searchMessage.contains("No users found"))
+        #expect(searchMessage.contains("nonexistent"))
     }
 
     @Test("pending changes count can be updated")

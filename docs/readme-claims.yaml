@@ -129,9 +129,22 @@ claims:
     tests:
       - arcana-iosTests/Presentation/UserListViewModelTests.swift
   - id: i18n
-    readme: "Internationalization** (Experimental)"
-    status: experimental
-    tests: []
+    readme: "UI in English and Simplified Chinese"
+    wired:
+      - symbol: L10n
+        from: arcana-ios/Sources/ArcanaPresentation/Screens/User/MainView.swift
+      - symbol: L10n
+        from: arcana-ios/Sources/ArcanaPresentation/Screens/User/UserListView.swift
+      - symbol: L10n
+        from: arcana-ios/Sources/ArcanaPresentation/Screens/User/UserFormView.swift
+      - symbol: L10n
+        from: arcana-ios/Sources/ArcanaPresentation/Screens/User/NavGraph.swift
+      - userMessage
+      - localizationKey
+    tests:
+      - arcana-iosTests/Core/LocalizationTests.swift
+      - arcana-iosTests/Presentation/HardcodedStringGuardTests.swift
+      - arcana-iosUITests/LocalizationUITests.swift
   - id: configuration
     readme: "Environment-specific configs with .plist files"
     wired:

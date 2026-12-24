@@ -21,7 +21,9 @@
 # and edits the anchors: ArcanaCore/DI/AppDependencies.swift (DependencyValues key, storage,
 # wiring in setup(), SwiftData schema — the ONLY place that names the *Impl types),
 # Screens/User/AppRoute.swift (route case + id/title/analyticsName) and
-# Screens/User/NavGraph.swift (navigateTo<Name>List + view builder case).
+# Screens/User/NavGraph.swift (navigateTo<Name>List + view builder case),
+# ArcanaCore/Localization/LocalizedString.swift (L10n.<Name>) and both Localizable.strings
+# tables. Translate the zh-Hans texts: the feature name in them stays English.
 #
 # No pbxproj edit is needed: the app and test targets use Xcode 16 synchronized folders
 # (PBXFileSystemSynchronizedRootGroup), so every file under arcana-ios/ and arcana-iosTests/
@@ -53,8 +55,13 @@ DI="$S/ArcanaCore/DI/AppDependencies.swift"
 ROUTE="$S/ArcanaPresentation/Screens/User/AppRoute.swift"
 NAV="$S/ArcanaPresentation/Screens/User/NavGraph.swift"
 SCREEN="$S/ArcanaPresentation/Screens/$NAME"
+L10N="$S/ArcanaCore/Localization/LocalizedString.swift"
+TABLES="$APPDIR/Resources/Localizations"
 
 # ---------------------------------------------------------------- preflight (no writes yet)
+for l in en zh-Hans; do
+    [ -f "$TABLES/$l.lproj/Localizable.strings" ] || { echo "new-feature: $TABLES/$l.lproj/Localizable.strings not found" >&2; exit 1; }
+done
 for f in "$S/ArcanaDomain/Model/$NAME.swift" "$S/ArcanaDomain/Service/${NAME}Service.swift" "$SCREEN"; do
     [ ! -e "$f" ] || { echo "new-feature: $f already exists" >&2; exit 1; }
 done
@@ -69,8 +76,9 @@ need "$DI" '^        \/\/ Register all live dependencies\n'
 need "$DI" '^            PendingChangeEntity\.self\n        \]\)'
 need "$ROUTE" '^    case userList\n'
 need "$ROUTE" '^        case \.userList:\n            return "userList"\n'
-need "$ROUTE" '^        case \.userList:\n            return "Users"\n'
+need "$ROUTE" '^        case \.userList:\n            return L10n\.UserList\.title\.localized\n'
 need "$ROUTE" '^        case \.userList:\n            return "user_list_screen"\n'
+need "$L10N" '^    \/\/ MARK: - Settings\n    enum Settings \{\n'
 need "$NAV" '^    func navigateToUserList\(\) \{\n        push\(\.userList\)\n    \}\n'
 need "$NAV" '^        case \.userList:\n            UserListView\(viewModel: UserListViewModel\(navGraph: navGraph\)\)\n'
 
@@ -455,12 +463,12 @@ final class XNameListViewModel {
         case .refresh:
             return await load { try await self.xNameService.refreshXNames() }
         case .create(let title):
-            return await mutate("XName created") {
+            return await mutate(L10n.XName.created.localized) {
                 let created = try await self.xNameService.createXName(XName(title: title))
                 self.output.xNames.insert(created, at: 0)
             }
         case .delete(let xName):
-            return await mutate("XName deleted") {
+            return await mutate(L10n.XName.deleted.localized) {
                 try await self.xNameService.deleteXName(xName)
                 self.output.xNames.removeAll { $0.id == xName.id }
             }
@@ -491,7 +499,7 @@ final class XNameListViewModel {
 
     private func fail(_ error: Error) -> Effect {
         let appError = AppError.from(error)
-        output.errorMessage = appError.message
+        output.errorMessage = appError.userMessage
         analyticsTracker.trackAppError(appError, context: ["screen": "x_name_list"])
         return .showError(appError)
     }
@@ -511,9 +519,9 @@ struct XNameListView: View {
         List {
             Section {
                 HStack {
-                    TextField("New XName", text: $newTitle)
+                    TextField(L10n.XName.newPlaceholder.localized, text: $newTitle)
                         .accessibilityIdentifier("XNameTitleField")
-                    Button("Add") {
+                    Button(L10n.Common.create.localized) {
                         let title = newTitle
                         Task { handle(await viewModel.input(.create(title: title))); newTitle = "" }
                     }
@@ -534,12 +542,12 @@ struct XNameListView: View {
         .refreshable { handle(await viewModel.input(.refresh)) }
         .task { handle(await viewModel.input(.loadInitial)) }
         .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {}
-        .navigationTitle("XNames")
+        .navigationTitle(L10n.XName.title.localized)
     }
 
     private func handle(_ effect: XNameListViewModel.Effect?) {
         switch effect {
-        case .showError(let error): message = error.message
+        case .showError(let error): message = error.userMessage
         case .showSuccess(let text): message = text
         case nil: break
         }
@@ -829,7 +837,7 @@ perl -0pi -e '
 perl -0pi -e '
   s/^(    case userList\n)/$1    case $ENV{CAMEL}List\n/m;
   s/^(        case \.userList:\n            return "userList"\n)/$1        case .$ENV{CAMEL}List:\n            return "$ENV{CAMEL}List"\n/m;
-  s/^(        case \.userList:\n            return "Users"\n)/$1        case .$ENV{CAMEL}List:\n            return "$ENV{PLURAL}"\n/m;
+  s/^(        case \.userList:\n            return L10n\.UserList\.title\.localized\n)/$1        case .$ENV{CAMEL}List:\n            return L10n.$ENV{NAME}.title.localized\n/m;
   s/^(        case \.userList:\n            return "user_list_screen"\n)/$1        case .$ENV{CAMEL}List:\n            return "$ENV{SNAKE}_list_screen"\n/m;
 ' "$ROUTE"
 perl -0pi -e '
@@ -837,7 +845,29 @@ perl -0pi -e '
   s/^(        case \.userList:\n            UserListView\(viewModel: UserListViewModel\(navGraph: navGraph\)\)\n)/$1\n        case .$ENV{CAMEL}List:\n            $ENV{NAME}ListView(viewModel: $ENV{NAME}ListViewModel(navGraph: navGraph))\n/m;
 ' "$NAV"
 
-grep -q "${NAME}ServiceKey" "$DI" && grep -q "${NAME}Entity.self" "$DI" && grep -q "case .${CAMEL}List" "$ROUTE" && grep -q "navigateTo${NAME}List" "$NAV" \
+perl -0pi -e '
+  s/^(    \/\/ MARK: - Settings\n    enum Settings \{\n)/    \/\/ MARK: - $ENV{NAME}\n    enum $ENV{NAME} {\n        static let title: LocalizedKey = "$ENV{SNAKE}.title"\n        static let newPlaceholder: LocalizedKey = "$ENV{SNAKE}.new_placeholder"\n        static let created: LocalizedKey = "$ENV{SNAKE}.created"\n        static let deleted: LocalizedKey = "$ENV{SNAKE}.deleted"\n    }\n\n$1/m;
+' "$L10N"
+# Every key goes into both tables (LocalizationTests). The feature name stays English in
+# zh-Hans until you translate it.
+cat >> "$TABLES/en.lproj/Localizable.strings" <<EOF
+
+// MARK: - ${NAME}
+"${SNAKE}.title" = "${PLURAL}";
+"${SNAKE}.new_placeholder" = "New ${NAME}";
+"${SNAKE}.created" = "${NAME} created";
+"${SNAKE}.deleted" = "${NAME} deleted";
+EOF
+cat >> "$TABLES/zh-Hans.lproj/Localizable.strings" <<EOF
+
+// MARK: - ${NAME}
+"${SNAKE}.title" = "${NAME} 列表";
+"${SNAKE}.new_placeholder" = "新建 ${NAME}";
+"${SNAKE}.created" = "${NAME} 已创建";
+"${SNAKE}.deleted" = "${NAME} 已删除";
+EOF
+
+grep -q "enum ${NAME} {" "$L10N" && grep -q "${NAME}ServiceKey" "$DI" && grep -q "${NAME}Entity.self" "$DI" && grep -q "case .${CAMEL}List" "$ROUTE" && grep -q "navigateTo${NAME}List" "$NAV" \
     || { echo "new-feature: an anchor edit did not apply — inspect git diff" >&2; exit 1; }
 
 echo "new-feature: ${NAME} slice created (module ${MODULE}). Entry point: navGraph.navigateTo${NAME}List()."

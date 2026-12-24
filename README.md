@@ -85,7 +85,7 @@
 - 🌐 **RESTful API** - Alamofire + async/await
 - 🔍 **Network Logging** - Configurable request/response logging with JSON formatting
 - 🏗️ **MVVM + UDF** - Unidirectional Data Flow with Input/Output/Effect pattern
-- 🌍 **Internationalization** (Experimental) - `en` / `zh-Hans` string tables and an `L10n` key enum exist, but the views still use literal English strings, so the UI does not switch language yet
+- 🌍 **Internationalization** - UI in English and Simplified Chinese, following the device or per-app language; every view reads its text through `L10n` keys, including errors, plurals and accessibility labels
 - ⚙️ **Configuration Management** - Environment-specific configs with .plist files
 - 🏗️ **Architecture Compliance** - Every CI build runs arch-qube (`--framework ios`) and fails below its gate; `tools/arch-check.sh` runs the same check locally
 - 📝 **Documentation** - Architecture diagrams (Mermaid sources in `docs/architecture/`, PNGs in `docs/diagrams/`)
@@ -628,7 +628,7 @@ open docs/diagrams/
 - 📖 [Architecture Guide](docs/ARCHITECTURE.md) - Comprehensive architecture documentation
 - 🎨 [Mermaid Diagrams](docs/architecture/) - Source diagrams
 - ⚙️ [Configuration Guide](CONFIGURATION_GUIDE.md) - Environment-specific configuration management
-- 🌍 [Internationalization Guide](I18N_GUIDE.md) - Multi-language support (experimental, see Features)
+- 🌍 [Internationalization Guide](I18N_GUIDE.md) - Localized strings in `en` and `zh-Hans`, and the tests that guard them
 - 🏗️ [Architecture Compliance](ARCHITECTURE_COMPLIANCE.md) - Earlier hand-written compliance notes; the enforced check is arch-qube in CI
 - 📝 [Configuration Migration](CONFIGURATION_MIGRATION.md) - Hardcoded values migration report
 - ♿ [Accessibility Identifiers](ACCESSIBILITY_IDENTIFIERS.md) - UI testing accessibility guide
