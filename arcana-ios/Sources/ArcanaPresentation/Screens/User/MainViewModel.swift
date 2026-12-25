@@ -112,7 +112,7 @@ final class MainViewModel {
             return nil
 
         } catch let error as AppError {
-            output.errorMessage = error.message
+            output.errorMessage = error.userMessage
             analyticsTracker.trackAppError(error, context: ["action": "load_user_count"])
             return .showError(error)
 
@@ -122,7 +122,7 @@ final class MainViewModel {
                 message: "Failed to load user count",
                 underlyingError: error
             )
-            output.errorMessage = appError.message
+            output.errorMessage = L10n.Main.loadCountFailed.localized
             analyticsTracker.trackError(error, context: ["action": "load_user_count"])
             return .showError(appError)
         }

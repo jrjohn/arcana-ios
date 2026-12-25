@@ -19,7 +19,7 @@ struct arcana_iosApp: App {
 
         // Step 2: Configure dependencies (must happen before creating views)
         MainActor.assumeIsolated {
-            AppDependencies.setup(modelContainer: sharedModelContainer)
+            AppDependencies.setup(modelContainer: sharedModelContainer, useRealAPI: !AppDependencies.usesMockAPI)
         }
     }
 

@@ -222,14 +222,14 @@ struct AppErrorTests {
 
     // MARK: - LocalizedError Tests
 
-    @Test("Error description includes code and message")
+    @Test("Error description includes code and localized message")
     func testErrorDescription() {
         let error = AppError.networkError(.E1000_NO_CONNECTION, message: "No connection", isRetryable: true, underlyingError: nil)
         let description = error.errorDescription
 
         #expect(description != nil)
         #expect(description!.contains("E1000"))
-        #expect(description!.contains("No connection"))
+        #expect(description!.contains(error.userMessage))
     }
 
     @Test("Recovery suggestion for retryable errors")

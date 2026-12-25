@@ -38,7 +38,7 @@ struct UserListView: View {
             background
             mainContent
         }
-        .navigationTitle("Users")
+        .navigationTitle(L10n.UserList.title.localized)
         .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button(action: { showingAddUser = true }) {
@@ -46,7 +46,7 @@ struct UserListView: View {
                             .foregroundStyle(ArcanaTheme.Colors.primaryPurple)
                     }
                     .accessibilityIdentifier("AddUserButton")
-                    .accessibilityLabel("Add User")
+                    .accessibilityLabel(L10n.UserList.addUser.localized)
                 }
 
                 ToolbarItem(placement: .navigationBarLeading) {
@@ -61,6 +61,7 @@ struct UserListView: View {
                             .foregroundStyle(ArcanaTheme.Colors.primaryPurple)
                     }
                     .accessibilityIdentifier("RefreshButton")
+                    .accessibilityLabel(L10n.Common.refresh.localized)
                     .disabled(viewModel.output.isRefreshing)
                 }
             }
@@ -78,9 +79,9 @@ struct UserListView: View {
                     }
                 }
             }
-            .alert("Delete User", isPresented: $showingDeleteAlert, presenting: userToDelete) { user in
-                Button("Cancel", role: .cancel) { }
-                Button("Delete", role: .destructive) {
+            .alert(L10n.UserList.deleteConfirmTitle.localized, isPresented: $showingDeleteAlert, presenting: userToDelete) { user in
+                Button(L10n.Common.cancel.localized, role: .cancel) { }
+                Button(L10n.Common.delete.localized, role: .destructive) {
                     Task {
                         if let effect = await viewModel.input(.deleteUser(user)) {
                             handleEffect(effect)
@@ -88,12 +89,12 @@ struct UserListView: View {
                     }
                 }
             } message: { user in
-                Text("Are you sure you want to delete \(user.fullName)?")
+                Text(L10n.UserList.deleteConfirmMessage.localized(user.fullName))
             }
-            .alert("Error", isPresented: $showingError, presenting: errorToShow) { error in
-                Button("OK", role: .cancel) { }
+            .alert(L10n.Common.error.localized, isPresented: $showingError, presenting: errorToShow) { error in
+                Button(L10n.Common.ok.localized, role: .cancel) { }
                 if viewModel.canRetry {
-                    Button("Retry") {
+                    Button(L10n.Common.retry.localized) {
                         Task {
                             if let effect = await viewModel.input(.retryLastOperation) {
                                 handleEffect(effect)
@@ -186,7 +187,7 @@ struct UserListView: View {
         VStack(spacing: 16) {
             ProgressView()
                 .scaleEffect(1.5)
-            Text("Loading users...")
+            Text(L10n.UserList.loading.localized)
                 .font(ArcanaTheme.Typography.caption)
                 .foregroundColor(.secondary)
         }
@@ -206,7 +207,7 @@ struct UserListView: View {
             
             if !viewModel.isSearching {
                 Button(action: { showingAddUser = true }) {
-                    Label("Add User", systemImage: "plus.circle.fill")
+                    Label(L10n.UserList.addUser.localized, systemImage: "plus.circle.fill")
                         .font(ArcanaTheme.Typography.body)
                         .padding(.horizontal, 24)
                         .padding(.vertical, 12)
@@ -237,7 +238,7 @@ struct UserListView: View {
                             userToDelete = user
                             showingDeleteAlert = true
                         } label: {
-                            Label("Delete", systemImage: "trash")
+                            Label(L10n.Common.delete.localized, systemImage: "trash")
                         }
                     }
                     .listRowBackground(Color.clear)
@@ -293,7 +294,7 @@ struct UserListView: View {
             // Create button
             ActionButton(
                 icon: "plus.circle.fill",
-                title: "Create",
+                title: L10n.Common.create.localized,
                 color: ArcanaTheme.Colors.accentGreen
             ) {
                 showingAddUser = true
@@ -302,7 +303,7 @@ struct UserListView: View {
             // Read/Refresh button
             ActionButton(
                 icon: "arrow.clockwise.circle.fill",
-                title: "Refresh",
+                title: L10n.Common.refresh.localized,
                 color: ArcanaTheme.Colors.accentBlue
             ) {
                 Task {
@@ -316,7 +317,7 @@ struct UserListView: View {
             // Update button (disabled when no selection)
             ActionButton(
                 icon: "pencil.circle.fill",
-                title: "Edit",
+                title: L10n.Common.edit.localized,
                 color: ArcanaTheme.Colors.accentGold
             ) {
                 // Edit functionality - you can implement selection logic
@@ -327,7 +328,7 @@ struct UserListView: View {
             // Delete button (disabled when no selection)
             ActionButton(
                 icon: "trash.circle.fill",
-                title: "Delete",
+                title: L10n.Common.delete.localized,
                 color: ArcanaTheme.Colors.accentRed
             ) {
                 // Delete functionality - you can implement selection logic
@@ -390,7 +391,7 @@ struct SearchBar: View {
             Image(systemName: "magnifyingglass")
                 .foregroundColor(.secondary)
             
-            TextField("Search users...", text: $text)
+            TextField(L10n.UserList.searchPlaceholder.localized, text: $text)
                 .textFieldStyle(.plain)
             
             if !text.isEmpty {
@@ -398,6 +399,7 @@ struct SearchBar: View {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundColor(.secondary)
                 }
+                .accessibilityLabel(L10n.UserList.clearSearch.localized)
             }
         }
         .padding(10)
@@ -440,11 +442,11 @@ struct UserStatisticsBanner: View {
         HStack(spacing: 0) {
             // Total Users Loaded
             VStack(alignment: .leading, spacing: 4) {
-                Text("Total Users Loaded")
+                Text(L10n.UserList.totalLoaded.localized)
                     .font(.system(size: 14, weight: .medium))
                     .foregroundColor(.secondary)
                 
-                Text("\(totalUsersLoaded)")
+                Text(totalUsersLoaded.formatted())
                     .font(.system(size: 32, weight: .bold))
                     .foregroundStyle(ArcanaTheme.Colors.primaryPurple)
             }
@@ -454,11 +456,11 @@ struct UserStatisticsBanner: View {
             
             // Page Progress
             VStack(alignment: .trailing, spacing: 4) {
-                Text("Page Progress")
+                Text(L10n.UserList.pageProgress.localized)
                     .font(.system(size: 14, weight: .medium))
                     .foregroundColor(.secondary)
                 
-                Text("\(currentPage) / \(totalPages)")
+                Text(L10n.UserList.pageProgressValue.localized(currentPage, totalPages))
                     .font(.system(size: 32, weight: .bold))
                     .foregroundStyle(ArcanaTheme.Colors.primaryPurple)
             }

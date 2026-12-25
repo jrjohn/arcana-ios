@@ -86,7 +86,12 @@ enum ErrorCode: CaseIterable {
         return String(describing: self).components(separatedBy: "_").first ?? "E9000"
     }
     
-    /// Returns a human-readable description of the error
+    /// Key of the localized text shown to the user (e.g. "error.E1000_NO_CONNECTION")
+    var localizationKey: LocalizedKey {
+        LocalizedKey("error.\(self)")
+    }
+
+    /// English description for logs and analytics. The UI shows `localizationKey` instead.
     var description: String {
         switch self {
         // Network Errors

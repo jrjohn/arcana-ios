@@ -190,7 +190,7 @@ final class UserListViewModel {
                 "total_pages": output.totalPages
             ])
 
-            return .showSuccess("Users refreshed successfully")
+            return .showSuccess(L10n.UserList.refreshed.localized)
         } catch {
             return handleError(AppError.from(error), operation: .refresh)
         }
@@ -228,7 +228,7 @@ final class UserListViewModel {
                 "userId": user.id
             ])
 
-            return .showSuccess("User deleted successfully")
+            return .showSuccess(L10n.UserList.deleted.localized)
         } catch {
             return handleError(AppError.from(error), operation: .deleteUser(user))
         }
@@ -281,7 +281,7 @@ final class UserListViewModel {
 
     private func handleError(_ error: AppError, operation: Input) -> Effect {
         lastFailedOperation = operation
-        output.errorMessage = error.message
+        output.errorMessage = error.userMessage
         analyticsTracker.trackAppError(error, context: [
             "screen": "user_list",
             "operation": String(describing: operation)
@@ -297,7 +297,7 @@ final class UserListViewModel {
         // Refresh the user list after sync
         _ = await refreshUsers()
 
-        return .showSuccess("Sync completed successfully")
+        return .showSuccess(L10n.UserList.synced.localized)
     }
 }
 
@@ -313,9 +313,9 @@ extension UserListViewModel {
 
     var emptyStateMessage: String {
         if isSearching {
-            return "No users found matching '\(output.searchQuery)'"
+            return L10n.UserList.emptySearch.localized(output.searchQuery)
         } else if output.users.isEmpty {
-            return "No users available"
+            return L10n.UserList.empty.localized
         } else {
             return ""
         }

@@ -37,7 +37,7 @@ struct MainView: View {
                         Text("✨")
                             .font(.system(size: 32))
                         
-                        Text("Arcana")
+                        Text(L10n.Main.title.localized)
                             .font(.system(size: 48, weight: .bold, design: .rounded))
                             .foregroundStyle(
                                 LinearGradient(
@@ -56,7 +56,7 @@ struct MainView: View {
                     .padding(.bottom, 8)
                     
                     // Subtitle
-                    Text("Mystical User Management")
+                    Text(L10n.Main.subtitle.localized)
                         .font(ArcanaTheme.Typography.body)
                         .foregroundColor(.white.opacity(0.8))
                     
@@ -83,7 +83,7 @@ struct MainView: View {
                             Image(systemName: "person.2.fill")
                                 .font(.system(size: 18, weight: .semibold))
                             
-                            Text("Manage Users")
+                            Text(L10n.Main.manageUsers.localized)
                                 .font(.system(size: 18, weight: .semibold, design: .rounded))
                         }
                         .foregroundColor(Color(hex: "2E1F5E"))
@@ -123,6 +123,8 @@ struct MainView: View {
                     Image(systemName: "gear")
                         .foregroundStyle(Color.white.opacity(0.8))
                 }
+                .accessibilityIdentifier("SettingsButton")
+                .accessibilityLabel(L10n.Settings.title.localized)
             }
         }
         .onAppear {
@@ -136,7 +138,7 @@ struct MainView: View {
     
     private var userCountCard: some View {
         VStack(spacing: ArcanaTheme.Spacing.md) {
-            Text("Total Users")
+            Text(L10n.Main.totalUsers.localized)
                 .font(ArcanaTheme.Typography.callout)
                 .foregroundColor(.white.opacity(0.8))
             
@@ -145,7 +147,7 @@ struct MainView: View {
                     .tint(.white)
                     .scaleEffect(1.5)
             } else {
-                Text("\(viewModel.output.userCount)")
+                Text(viewModel.output.userCount.formatted())
                     .font(.system(size: 72, weight: .bold, design: .rounded))
                     .foregroundStyle(
                         LinearGradient(
@@ -158,7 +160,7 @@ struct MainView: View {
                         )
                     )
 
-                Text("Loaded: \(viewModel.output.userCount) users")
+                Text(L10n.Main.loadedUsers.localized(viewModel.output.userCount))
                     .font(ArcanaTheme.Typography.caption)
                     .foregroundColor(.white.opacity(0.6))
             }
@@ -183,7 +185,7 @@ struct MainView: View {
                 .font(.system(size: 48))
                 .foregroundColor(ArcanaTheme.Colors.accentRed.opacity(0.8))
             
-            Text("Error")
+            Text(L10n.Common.error.localized)
                 .font(ArcanaTheme.Typography.headline)
                 .foregroundColor(.white)
             
@@ -199,7 +201,7 @@ struct MainView: View {
                     _ = await viewModel.input(.retry)
                 }
             }) {
-                Text("Retry")
+                Text(L10n.Common.retry.localized)
                     .font(ArcanaTheme.Typography.callout)
                     .foregroundColor(Color(hex: "2E1F5E"))
                     .padding(.horizontal, 24)

@@ -1,391 +1,111 @@
 # Internationalization (i18n) Guide
 
-## Overview
+The app runs in **English (`en`, the development language)** and **Simplified Chinese (`zh-Hans`)**.
+It follows the device language, or the per-app language in iOS Settings. A device set to any other
+language gets English.
 
-The arcana-ios project now includes comprehensive internationalization support, allowing the app to be easily localized into multiple languages.
-
-## 🌍 Supported Languages
-
-- **English (en)** - Base language
-- **Chinese Simplified (zh-Hans)** - 简体中文
-
-Additional languages can be added following the same pattern.
-
-## 📁 Project Structure
+## Where things are
 
 ```
 arcana-ios/
-├── Sources/
-│   └── ArcanaCore/
-│       └── Localization/
-│           └── LocalizedString.swift  # Localization infrastructure
-└── Resources/
-    └── Localizations/
-        ├── en.lproj/
-        │   └── Localizable.strings    # English strings
-        └── zh-Hans.lproj/
-            └── Localizable.strings    # Chinese strings
+├── Sources/ArcanaCore/Localization/LocalizedString.swift   # LocalizedKey type + L10n keys
+└── Resources/Localizations/
+    ├── en.lproj/       Localizable.strings, Localizable.stringsdict (plurals)
+    └── zh-Hans.lproj/  Localizable.strings, Localizable.stringsdict (plurals)
 ```
 
-## 🔧 How to Use
+`arcana-ios/` is an Xcode synchronized folder, so both tables are copied into the app target
+without a project edit.
 
-### Type-Safe Localization Keys
-
-Use the `L10n` enum for type-safe access to localized strings:
+## Using a string
 
 ```swift
-import SwiftUI
-
-// Using type-safe keys
-Text(L10n.Main.title.localized)
-Text(L10n.UserForm.createTitle.localized)
-Text(L10n.Common.cancel.localized)
-```
-
-### String Extension
-
-For quick localization:
-
-```swift
-// Simple localization
-Text("main.title".localized)
-
-// With arguments
-Text("user_list.total_users".localized(userCount))
-```
-
-### Direct NSLocalizedString
-
-For more complex cases:
-
-```swift
-let message = NSLocalizedString("user_list.delete_confirm_message",
-                                comment: "Delete confirmation message")
-```
-
-## 📝 Localization Categories
-
-### Common Strings
-- OK, Cancel, Save, Delete, Edit, Add, Create, Update
-- Refresh, Loading, Error, Retry, Close, Done, Back
-
-### Main Screen
-- App title and subtitle
-- Welcome messages
-- Navigation buttons
-
-### User List
-- Screen title
-- Search placeholder
-- Empty states
-- Offline mode messages
-- Sync status
-- Delete confirmations
-
-### User Form
-- Form titles (Create/Edit)
-- Field labels (First Name, Last Name, Email, Avatar)
-- Placeholders
-- Button labels
-
-### Validation Errors
-- Required field errors
-- Format validation errors
-
-### Network Errors
-- No connection
-- Timeout
-- Server errors
-- Not found
-- Unauthorized
-
-## 🔨 Adding New Strings
-
-### 1. Add to LocalizedString.swift
-
-```swift
-enum L10n {
-    enum MyFeature {
-        static let title = "my_feature.title"
-        static let description = "my_feature.description"
-    }
-}
-```
-
-### 2. Add to Localizable.strings (en.lproj)
-
-```
-// MARK: - My Feature
-"my_feature.title" = "My Feature Title";
-"my_feature.description" = "Feature description here";
-```
-
-### 3. Add to Other Languages
-
-```
-// zh-Hans.lproj/Localizable.strings
-"my_feature.title" = "我的功能标题";
-"my_feature.description" = "功能描述";
-```
-
-### 4. Use in Code
-
-```swift
-Text(L10n.MyFeature.title.localized)
-```
-
-## 🌐 Adding a New Language
-
-### Step 1: Create Language Directory
-
-```bash
-mkdir -p arcana-ios/Resources/Localizations/es.lproj  # Spanish example
-```
-
-### Step 2: Create Localizable.strings
-
-Copy `en.lproj/Localizable.strings` to the new language folder and translate all strings.
-
-### Step 3: Add to Xcode Project
-
-1. Open Xcode
-2. Select your project in the navigator
-3. Go to Project Info tab
-4. Under "Localizations", click `+` to add the new language
-5. Add the `Localizable.strings` file to the project
-6. In File Inspector, check the new language under "Localize"
-
-### Step 4: Test
-
-Change device/simulator language to verify translations.
-
-## 🎯 Best Practices
-
-### 1. Always Use Keys, Never Hardcode
-
-❌ **Bad:**
-```swift
-Text("Create User")
-Button("Cancel") { }
-```
-
-✅ **Good:**
-```swift
-Text(L10n.UserForm.createTitle.localized)
-Button(L10n.Common.cancel.localized) { }
-```
-
-### 2. Use Descriptive Keys
-
-❌ **Bad:**
-```swift
-static let msg1 = "msg.1"
-```
-
-✅ **Good:**
-```swift
-static let deleteConfirmMessage = "user_list.delete_confirm_message"
-```
-
-### 3. Group Related Keys
-
-```swift
-enum UserForm {
-    static let createTitle = "user_form.create_title"
-    static let editTitle = "user_form.edit_title"
-    static let createButton = "user_form.create_button"
-    // ... related keys together
-}
-```
-
-### 4. Handle Plurals Properly
-
-For strings with counts, use format specifiers:
-
-```swift
-// Localizable.strings
-"user_list.total_users" = "%d users loaded";
-
-// Usage
-Text("user_list.total_users".localized(count))
-```
-
-### 5. Use Comments in .strings Files
-
-```
-// MARK: - User List
-"user_list.title" = "Users";  /* Navigation title for user list screen */
-```
-
-### 6. Keep Keys Organized
-
-Use prefixes to group related strings:
-- `common.` - Common UI elements
-- `main.` - Main screen
-- `user_list.` - User list screen
-- `user_form.` - User form screen
-- `validation.` - Validation messages
-- `network_error.` - Network error messages
-
-## 🧪 Testing Localization
-
-### In Simulator
-
-1. Go to Settings > General > Language & Region
-2. Change "iPhone Language" to test language
-3. Relaunch app to see translated strings
-
-### In Xcode
-
-Use scheme arguments to test specific languages:
-
-1. Edit Scheme > Run > Arguments
-2. Add: `-AppleLanguages (en, zh-Hans)`
-3. Run the app
-
-### Pseudo-Localization
-
-For testing UI layout with longer strings:
-
-```swift
-#if DEBUG
-extension String {
-    var pseudoLocalized: String {
-        "[\(self.map { String($0) }.joined(separator: " "))]"
-    }
-}
-#endif
-```
-
-## 📊 Localization Checklist
-
-- [ ] All user-facing strings use localization keys
-- [ ] Keys are added to `L10n` enum
-- [ ] English strings are in `en.lproj/Localizable.strings`
-- [ ] Translated strings in all supported languages
-- [ ] Strings with variables use proper format specifiers
-- [ ] UI tested in all supported languages
-- [ ] Text doesn't get truncated in any language
-- [ ] RTL support considered (if supporting Arabic/Hebrew)
-
-## 🚀 Quick Migration Guide
-
-To migrate existing hardcoded strings:
-
-### Find Hardcoded Strings
-
-```bash
-# Search for hardcoded Text/Button strings
-grep -r 'Text("' arcana-ios/Sources/
-grep -r 'Button("' arcana-ios/Sources/
-```
-
-### Replace Pattern
-
-```swift
-// Before
-Text("Manage Users")
-
-// After
 Text(L10n.Main.manageUsers.localized)
+Button(L10n.Common.cancel.localized, role: .cancel) { }
+.accessibilityLabel(L10n.UserList.addUser.localized)
+
+// With arguments: %@ for text, %lld for Int
+Text(L10n.UserList.deleteConfirmMessage.localized(user.fullName))
+Text(L10n.UserList.pageProgressValue.localized(currentPage, totalPages))
 ```
 
-## 📱 InfoPlist Localization
+An `L10n` constant is a `LocalizedKey`, not a `String`: `Text(L10n.Main.title)` without
+`.localized` does not compile, so a raw key cannot reach the screen.
 
-For app name and system permissions:
+### Numbers and dates
 
-### Create InfoPlist.strings
+- A number on its own: `count.formatted()`.
+- Dates: `DateFormatter` / `RelativeDateTimeFormatter` with a style, never a fixed `dateFormat`.
+  They use the current locale. Put the result into a key with `%@` (see `L10n.UserList.cardCreated`);
+  do not join text with `+`, because word order differs between languages.
 
-```bash
-mkdir -p arcana-ios/Resources/Localizations/zh-Hans.lproj
-touch arcana-ios/Resources/Localizations/zh-Hans.lproj/InfoPlist.strings
-```
+### Plurals
 
-### Add Localizations
-
-```
-// InfoPlist.strings
-"CFBundleDisplayName" = "Arcana";
-"NSCameraUsageDescription" = "需要相机权限以拍摄头像照片";
-"NSPhotoLibraryUsageDescription" = "需要照片库权限以选择头像";
-```
-
-## 🔍 Debugging Localization Issues
-
-### Missing Translations
-
-Enable logging to detect missing keys:
+A string with a count goes into `Localizable.stringsdict`, not `Localizable.strings`. English needs
+`one` and `other`; Chinese needs only `other`. The call looks like any other:
 
 ```swift
-#if DEBUG
-extension String {
-    var localized: String {
-        let translated = NSLocalizedString(self, comment: "")
-        if translated == self {
-            print("⚠️ Missing translation for key: \(self)")
-        }
-        return translated
-    }
-}
-#endif
+Text(L10n.Sync.pendingChanges.localized(count))   // "1 change pending" / "3 changes pending" / "3 个更改待同步"
 ```
 
-### Show Localization Keys
+### Errors
 
-For debugging, show keys instead of values:
+`AppError` has two texts:
 
-```swift
-#if DEBUG
-let showKeys = UserDefaults.standard.bool(forKey: "ShowLocalizationKeys")
-if showKeys {
-    return self  // Return key instead of translated string
-}
-#endif
-```
+| Property | Language | For |
+|---|---|---|
+| `userMessage`, `localizedDescription`, `recoverySuggestion` | localized | the UI |
+| `message`, `description` | English, may hold a raw server response | logs and analytics |
 
-## 🎨 UI Considerations
+`userMessage` is looked up by error code: every `ErrorCode` case has a key
+`error.<case name>`, e.g. `error.E1000_NO_CONNECTION`. A new case needs that key in both tables.
+Form field errors come from `UserValidator.ValidationError.userMessage`.
 
-### Text Length Variations
+Analytics event names and parameters stay in one language; do not pass a localized string to them.
 
-Different languages have different text lengths:
+## Adding a string
 
-- German: Often 30-50% longer than English
-- Chinese: Often shorter than English
-- Arabic/Hebrew: Right-to-left layout
+1. Declare the key in `L10n`:
+   ```swift
+   enum MyFeature {
+       static let title: LocalizedKey = "my_feature.title"
+   }
+   ```
+2. Add `"my_feature.title"` to **both** `Localizable.strings` files.
+3. Use `L10n.MyFeature.title.localized`.
 
-### Solutions
+`tools/new-feature.sh` does this for the screens it generates. It leaves the feature name in English
+inside the `zh-Hans` texts; translate it.
 
-1. Use flexible layouts (SwiftUI auto-handles this well)
-2. Test with longest expected translations
-3. Avoid fixed-width constraints
-4. Use `lineLimit(nil)` for multi-line text
+## What the tests check
 
-### Example
+| Test | Fails when |
+|---|---|
+| `arcana-iosTests/Core/LocalizationTests.swift` | a table is not in the built app; a key declared in `L10n` or needed by an `ErrorCode` is missing from either table; a key written by hand anywhere in `Sources/` (`LocalizedKey("…")`, `NSLocalizedString`, `String(localized:)`) is missing from either table; a table has a key no code declares; the two languages use different format specifiers; a `zh-Hans` text is the same as the English one (three keys, such as the app name, are listed as exceptions); a plural form is wrong |
+| `arcana-iosTests/Presentation/HardcodedStringGuardTests.swift` | a file in `ArcanaPresentation/` or the `@main` App file has a string literal with letters in it, or shows `AppError.message` |
+| `arcana-iosUITests/LocalizationUITests.swift` | the running app, launched once per language, does not show the expected texts on the main, settings, list, form and detail screens, or in a field error and an error alert. It starts the app with `-UseMockAPI` (Debug builds only), so it needs no network |
 
-```swift
-Text(L10n.Main.welcomeMessage.localized)
-    .lineLimit(nil)  // Allow multiple lines
-    .minimumScaleFactor(0.8)  // Allow slight scaling if needed
-```
+The literal check reports everything it does not recognise as invisible. It ignores symbol names
+(`systemName:`, `systemImage:`, `icon:`), `Color(hex:)`, `accessibilityIdentifier`, `print`, analytics
+calls, `AppError` diagnostics, `id` / `analyticsName` properties, comments and `#Preview` blocks. It
+does not look at Core, Domain or Data; the texts those layers give to the UI are the errors above.
 
-## 📚 Resources
+## Trying a language by hand
 
-- [Apple Localization Guide](https://developer.apple.com/documentation/xcode/localizing-your-app)
-- [NSLocalizedString Documentation](https://developer.apple.com/documentation/foundation/nslocalizedstring)
-- [Internationalization Best Practices](https://developer.apple.com/internationalization/)
+- Xcode: Edit Scheme → Run → Options → App Language.
+- Simulator, app already installed:
+  ```bash
+  xcrun simctl launch booted com.arcana.example -AppleLanguages "(zh-Hans)" -AppleLocale zh_CN
+  ```
 
-## 🤝 Contributing Translations
+## Adding a language
 
-To contribute a new language translation:
+1. Copy `en.lproj` to `<code>.lproj` next to it and translate both files. Use the plural categories
+   of that language in `Localizable.stringsdict`.
+2. Add the code to `knownRegions` in the Xcode project (Project → Info → Localizations).
+3. Add the code to `LocalizationTests.languages`, and a test for it to `LocalizationUITests`.
 
-1. Fork the repository
-2. Create language directory (e.g., `fr.lproj` for French)
-3. Copy and translate `Localizable.strings`
-4. Test thoroughly
-5. Submit pull request
+## Not localized
 
----
-
-**Last Updated**: 2025-11-16
-**Supported Languages**: English, Chinese (Simplified)
-**Status**: ✅ Fully Implemented
+- The name under the app icon, which is the target name (there is no `InfoPlist.strings`).
+- User data: names are shown as "first last" in both languages.

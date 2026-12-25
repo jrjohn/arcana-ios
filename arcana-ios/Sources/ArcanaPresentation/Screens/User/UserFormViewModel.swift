@@ -21,6 +21,14 @@ final class UserFormViewModel {
         
         var title: String {
             switch self {
+            case .create: return L10n.UserForm.createTitle.localized
+            case .edit: return L10n.UserForm.editTitle.localized
+            }
+        }
+
+        /// Language-independent name for analytics
+        var analyticsName: String {
+            switch self {
             case .create: return "Create User"
             case .edit: return "Edit User"
             }
@@ -28,8 +36,8 @@ final class UserFormViewModel {
         
         var submitButtonTitle: String {
             switch self {
-            case .create: return "Create"
-            case .edit: return "Save"
+            case .create: return L10n.Common.create.localized
+            case .edit: return L10n.Common.save.localized
             }
         }
     }
@@ -198,7 +206,7 @@ final class UserFormViewModel {
         }
 
         analyticsTracker.trackScreen("User Form", params: [
-            "mode": mode.title
+            "mode": mode.analyticsName
         ])
 
         updateSaveButtonState()
@@ -283,7 +291,7 @@ final class UserFormViewModel {
             let appError = AppError.from(error)
             analyticsTracker.trackAppError(appError, context: [
                 "screen": "user_form",
-                "mode": mode.title
+                "mode": mode.analyticsName
             ])
             return .showError(appError)
         }

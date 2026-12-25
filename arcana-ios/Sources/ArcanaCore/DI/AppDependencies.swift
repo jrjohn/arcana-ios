@@ -67,6 +67,16 @@ private enum UserRepositoryKey: DependencyKey {
 @MainActor
 struct AppDependencies {
     
+    /// UI tests pass `-UseMockAPI` to get the same users on every run without a network.
+    /// Release builds always use the real API.
+    static var usesMockAPI: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-UseMockAPI")
+        #else
+        false
+        #endif
+    }
+
     /// Setup all live dependencies
     /// Call this in your App's init()
     static func setup(modelContainer: ModelContainer, useRealAPI: Bool = true) {

@@ -28,7 +28,7 @@ struct SyncStatusBanner: View {
                         .foregroundColor(.white)
 
                     if pendingChangesCount > 0 {
-                        Text("\(pendingChangesCount) change\(pendingChangesCount == 1 ? "" : "s") pending")
+                        Text(L10n.Sync.pendingChanges.localized(pendingChangesCount))
                             .font(.system(size: 12))
                             .foregroundColor(.white.opacity(0.8))
                     }
@@ -42,7 +42,7 @@ struct SyncStatusBanner: View {
                         HStack(spacing: 4) {
                             Image(systemName: "arrow.triangle.2.circlepath")
                                 .font(.system(size: 12))
-                            Text("Sync")
+                            Text(L10n.Sync.action.localized)
                                 .font(.system(size: 12, weight: .semibold))
                         }
                         .padding(.horizontal, 12)
@@ -63,11 +63,11 @@ struct SyncStatusBanner: View {
 
     private var statusTitle: String {
         if !networkMonitor.isConnected {
-            return "Offline Mode"
+            return L10n.Sync.offline.localized
         } else if pendingChangesCount > 0 {
-            return "Syncing..."
+            return L10n.Sync.syncing.localized
         } else {
-            return "Connected"
+            return L10n.Sync.connected.localized
         }
     }
 

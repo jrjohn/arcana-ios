@@ -49,7 +49,7 @@ struct UserCard: View {
     private func formatDate(_ date: Date) -> String {
         let formatter = RelativeDateTimeFormatter()
         formatter.unitsStyle = .abbreviated
-        return "Created " + formatter.localizedString(for: date, relativeTo: Date())
+        return L10n.UserList.cardCreated.localized(formatter.localizedString(for: date, relativeTo: Date()))
     }
 }
 

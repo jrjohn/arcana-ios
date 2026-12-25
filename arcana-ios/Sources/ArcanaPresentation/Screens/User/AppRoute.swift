@@ -49,24 +49,24 @@ enum UserFormMode: Hashable, Identifiable {
 // MARK: - Route Extensions
 
 extension AppRoute {
-    /// Human-readable title for the route
+    /// Human-readable, localized title for the route
     var title: String {
         switch self {
         case .main:
-            return "Home"
+            return L10n.Main.home.localized
         case .userList:
-            return "Users"
+            return L10n.UserList.title.localized
         case .userDetail:
-            return "User Details"
+            return L10n.UserDetail.title.localized
         case .userForm(let mode):
             switch mode {
             case .create:
-                return "Create User"
+                return L10n.UserForm.createTitle.localized
             case .edit:
-                return "Edit User"
+                return L10n.UserForm.editTitle.localized
             }
         case .settings:
-            return "Settings"
+            return L10n.Settings.title.localized
         }
     }
     

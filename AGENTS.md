@@ -63,6 +63,7 @@ one. Known legacy, do not copy: `NavGraph.swift` holds placeholder detail/settin
 | R8 | No new `.swift` file outside the folders of §2. | pre-commit hook |
 | R9 | Every new service impl, repository impl and ViewModel gets Swift Testing tests that mock the layer below (as `new-feature.sh` generates). | arch-qube "Test Coverage Threshold"; SonarQube quality gate (Jenkins "SonarQube Analysis") |
 | R10 | Boundary code (Views, `NavGraph`) only delegates: no method over 20 lines of logic. | arch-qube "No Business Logic in Boundary" (major; `NavGraphView.view` is a known finding) |
+| R11 | Text a user can see comes from an `L10n` key present in both the `en` and `zh-Hans` tables; views show `AppError.userMessage`, never `.message`. See `I18N_GUIDE.md`. | `LocalizationTests`, `HardcodedStringGuardTests` |
 
 ## 4. Architecture check (arch-qube)
 
