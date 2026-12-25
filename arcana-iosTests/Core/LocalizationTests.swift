@@ -50,6 +50,20 @@ struct LocalizationTests {
         return Set(l10n).union(ErrorCode.allCases.map(\.localizationKey.rawValue))
     }
 
+    /// Keys written as a literal anywhere in the app's code, with the file that uses them.
+    /// L10n constants are checked by the compiler; a key made by hand is not.
+    private func literalKeys() throws -> [String: String] {
+        let files = try ProjectSource.swiftFiles(in: "Sources")
+        try #require(files.count > 30, "app sources not found: \(files.count)")
+        var keys: [String: String] = [:]
+        for file in files {
+            for literal in KeyScanner.keys(in: try ProjectSource.read(file)) {
+                keys[literal] = file
+            }
+        }
+        return keys
+    }
+
     private func specifiers(_ text: String) -> [String] {
         text.matches(of: #/%(?:\d+\$)?(?:lld|@|d|f)/#).map { String($0.0) }.sorted()
     }
@@ -65,6 +79,26 @@ struct LocalizationTests {
 
         #expect(missing.isEmpty, "\(language) is missing: \(missing)")
         #expect(undeclared.isEmpty, "\(language) has keys no code declares: \(undeclared)")
+    }
+
+    @Test("every key used in the code is in the table", arguments: languages)
+    func testUsedKeysAreInTable(language: String) throws {
+        let present = try keys(language)
+        for (key, file) in try literalKeys().sorted(by: { $0.key < $1.key }) {
+            #expect(present.contains(key), "\(file) uses \"\(key)\", which \(language) does not have")
+        }
+    }
+
+    @Test("the key scanner sees every way to look up a string", arguments: [
+        #"static let a: LocalizedKey = "my.key""#,
+        #"let a = LocalizedKey("my.key").localized"#,
+        #"NSLocalizedString("my.key", comment: "")"#,
+        #"String(localized: "my.key")"#,
+        #"Text(LocalizedStringKey("my.key"))"#,
+        #"Bundle.main.localizedString(forKey: "my.key", value: nil, table: nil)"#
+    ])
+    func testKeyScanner(source: String) {
+        #expect(KeyScanner.keys(in: source) == ["my.key"])
     }
 
     @Test("en and zh-Hans agree on format specifiers, and zh-Hans is really translated")
@@ -131,6 +165,15 @@ struct LocalizationTests {
                 == L10n.Validation.tooShort.localized(2))
         #expect(UserValidator.ValidationError.invalidFormat("name", reason: "raw").userMessage
                 == ErrorCode.E2006_INVALID_FORMAT.localizationKey.localized)
+    }
+}
+
+/// Finds localization keys written as string literals. A key with an interpolation, such as
+/// ErrorCode.localizationKey, cannot be read from the source; those are checked case by case.
+enum KeyScanner {
+    static func keys(in source: String) -> [String] {
+        let lookup = #/(?:LocalizedKey = |LocalizedKey\(|NSLocalizedString\(|String\(localized: |LocalizedStringKey\(|LocalizedStringResource\(|localizedString\(forKey: )"([^"\\]+)"/#
+        return source.matches(of: lookup).map { String($0.1) }
     }
 }
 

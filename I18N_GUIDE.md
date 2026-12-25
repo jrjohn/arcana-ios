@@ -81,7 +81,7 @@ inside the `zh-Hans` texts; translate it.
 
 | Test | Fails when |
 |---|---|
-| `arcana-iosTests/Core/LocalizationTests.swift` | a table is not in the built app; a key declared in `L10n` or needed by an `ErrorCode` is missing from either table; a table has a key no code declares; the two languages use different format specifiers; a `zh-Hans` text is the same as the English one (three keys, such as the app name, are listed as exceptions); a plural form is wrong |
+| `arcana-iosTests/Core/LocalizationTests.swift` | a table is not in the built app; a key declared in `L10n` or needed by an `ErrorCode` is missing from either table; a key written by hand anywhere in `Sources/` (`LocalizedKey("…")`, `NSLocalizedString`, `String(localized:)`) is missing from either table; a table has a key no code declares; the two languages use different format specifiers; a `zh-Hans` text is the same as the English one (three keys, such as the app name, are listed as exceptions); a plural form is wrong |
 | `arcana-iosTests/Presentation/HardcodedStringGuardTests.swift` | a file in `ArcanaPresentation/` or the `@main` App file has a string literal with letters in it, or shows `AppError.message` |
 | `arcana-iosUITests/LocalizationUITests.swift` | the running app, launched once per language, does not show the expected texts on the main, settings, list, form and detail screens, or in a field error and an error alert. It starts the app with `-UseMockAPI` (Debug builds only), so it needs no network |
 
