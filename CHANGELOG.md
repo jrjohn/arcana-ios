@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/jrjohn/arcana-ios/compare/v1.3.5...v1.4.0) (2026-12-25)
+
+
+### Features
+
+* **i18n:** show the UI in English and Simplified Chinese ([#57](https://github.com/jrjohn/arcana-ios/issues/57)) ([3d5d173](https://github.com/jrjohn/arcana-ios/commit/3d5d17309e9ea67f1c856ec72184cc1fd32fea13))
+
 ## [1.3.5](https://github.com/jrjohn/arcana-ios/compare/v1.3.4...v1.3.5) (2026-12-22)
 
 
