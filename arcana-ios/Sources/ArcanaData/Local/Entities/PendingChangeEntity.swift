@@ -9,6 +9,9 @@ import Foundation
 import SwiftData
 
 /// Tracks pending changes to be synced when network is available
+///
+/// Devices in the field hold rows of this entity. A new property must be optional or have a
+/// default value: SwiftData then migrates the store by itself and the queue survives.
 @Model
 final class PendingChangeEntity {
     @Attribute(.unique) var id: String
@@ -18,77 +21,45 @@ final class PendingChangeEntity {
     var timestamp: Date
     var retryCount: Int
     var lastError: String?
+    var refusal: String?
 
-    init(
-        id: String = UUID().uuidString,
-        userId: String,
-        operation: String,
-        userDataJSON: String,
-        timestamp: Date = Date(),
-        retryCount: Int = 0,
-        lastError: String? = nil
-    ) {
-        self.id = id
-        self.userId = userId
-        self.operation = operation
+    init(change: PendingChange, userDataJSON: String) {
+        self.id = change.id
+        self.userId = change.userId
+        self.operation = change.operation.rawValue
         self.userDataJSON = userDataJSON
-        self.timestamp = timestamp
-        self.retryCount = retryCount
-        self.lastError = lastError
+        self.timestamp = change.timestamp
+        self.retryCount = change.retryCount
+        self.lastError = change.lastError
+        self.refusal = change.refusal
+    }
+
+    func update(from change: PendingChange, userDataJSON: String) {
+        userId = change.userId
+        operation = change.operation.rawValue
+        self.userDataJSON = userDataJSON
+        timestamp = change.timestamp
+        retryCount = change.retryCount
+        lastError = change.lastError
+        refusal = change.refusal
     }
 
     /// Convert to domain model
     func toPendingChange() -> PendingChange? {
-        guard let data = userDataJSON.data(using: .utf8),
-              let user = try? JSONDecoder().decode(User.self, from: data),
-              let op = PendingChangeOperation(rawValue: operation) else {
+        guard let user = try? JSONDecoder().decode(User.self, from: Data(userDataJSON.utf8)),
+              let operation = PendingChangeOperation(rawValue: operation) else {
             return nil
         }
 
         return PendingChange(
             id: id,
             userId: userId,
-            operation: op,
+            operation: operation,
             user: user,
             timestamp: timestamp,
             retryCount: retryCount,
-            lastError: lastError
+            lastError: lastError,
+            refusal: refusal
         )
     }
-
-    /// Create from domain model
-    static func from(change: PendingChange) -> PendingChangeEntity? {
-        guard let data = try? JSONEncoder().encode(change.user),
-              let json = String(data: data, encoding: .utf8) else {
-            return nil
-        }
-
-        return PendingChangeEntity(
-            id: change.id,
-            userId: change.userId,
-            operation: change.operation.rawValue,
-            userDataJSON: json,
-            timestamp: change.timestamp,
-            retryCount: change.retryCount,
-            lastError: change.lastError
-        )
-    }
-}
-
-/// Domain model for pending changes
-struct PendingChange: Identifiable {
-    let id: String
-    let userId: String
-    let operation: PendingChangeOperation
-    let user: User
-    let timestamp: Date
-    var retryCount: Int
-    var lastError: String?
-}
-
-/// Operations that can be queued for offline sync
-enum PendingChangeOperation: String, Codable {
-    case create
-    case update
-    case delete
 }

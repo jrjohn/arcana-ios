@@ -48,6 +48,13 @@
 "sync.syncing" = "正在同步...";
 "sync.connected" = "已连接";
 "sync.action" = "同步";
+"sync.refused_title" = "服务器未接受";
+"sync.refused_hint" = "这些更改仍保存在本设备上。您可以重新发送、修改该用户或放弃更改。";
+"sync.refused_create" = "新建 %1$@（%2$@）";
+"sync.refused_update" = "编辑 %1$@（%2$@）";
+"sync.refused_delete" = "删除 %1$@（%2$@）";
+"sync.resend" = "重新发送";
+"sync.discard" = "放弃";
 
 // MARK: - User Detail
 "user_detail.title" = "用户详情";

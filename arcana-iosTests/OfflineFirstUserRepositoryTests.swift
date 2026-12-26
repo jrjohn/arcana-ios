@@ -48,7 +48,7 @@ private func makeTestRepository() throws -> (
         localDataSource: local,
         remoteDataSource: remote,
         analyticsTracker: analytics,
-        modelContext: container.mainContext
+        pendingChanges: PendingChangeDaoImpl(modelContext: container.mainContext)
     )
 
     return (repo, local, remote, analytics)
@@ -300,7 +300,7 @@ struct OfflineFirstCreateUserTests {
             localDataSource: local,
             remoteDataSource: offlineRemote,
             analyticsTracker: analytics,
-            modelContext: container.mainContext
+            pendingChanges: PendingChangeDaoImpl(modelContext: container.mainContext)
         )
 
         let user = User.mock()
@@ -312,8 +312,8 @@ struct OfflineFirstCreateUserTests {
         #expect(analytics.trackedEvents.contains(where: { $0.event == .pendingChangesQueued }))
     }
 
-    @Test("createUser rolls back local on non-network error")
-    func testCreateUserRollbackOnError() async throws {
+    @Test("createUser throws a refusal and keeps the change")
+    func testCreateUserRefused() async throws {
         let (repo, local, remote, _) = try makeTestRepository()
         remote.shouldThrowError = AppError.serverError(
             .E3001_BAD_REQUEST, statusCode: 400, message: "Bad request"
@@ -324,8 +324,8 @@ struct OfflineFirstCreateUserTests {
             _ = try await repo.createUser(user)
             Issue.record("Expected error")
         } catch {
-            // local should be rolled back
-            #expect(local.deleteUserCallCount == 1)
+            #expect(local.users.map(\.id) == [user.id])
+            #expect(repo.getRefusedChanges().map(\.operation) == [.create])
         }
     }
 }
@@ -361,7 +361,7 @@ struct OfflineFirstUpdateUserTests {
             localDataSource: local,
             remoteDataSource: remote,
             analyticsTracker: analytics,
-            modelContext: container.mainContext
+            pendingChanges: PendingChangeDaoImpl(modelContext: container.mainContext)
         )
 
         let user = User.mock()
@@ -404,7 +404,7 @@ struct OfflineFirstDeleteUserTests {
             localDataSource: local,
             remoteDataSource: remote,
             analyticsTracker: analytics,
-            modelContext: container.mainContext
+            pendingChanges: PendingChangeDaoImpl(modelContext: container.mainContext)
         )
 
         let user = User.mock()
@@ -413,8 +413,8 @@ struct OfflineFirstDeleteUserTests {
         #expect(analytics.trackedEvents.contains(where: { $0.event == .pendingChangesQueued }))
     }
 
-    @Test("deleteUser restores local on non-network error")
-    func testDeleteUserRestoresOnError() async throws {
+    @Test("deleteUser throws a refusal and keeps the change")
+    func testDeleteUserRefused() async throws {
         let (repo, local, remote, _) = try makeTestRepository()
         let user = User.mock()
         local.users = [user]
@@ -426,8 +426,8 @@ struct OfflineFirstDeleteUserTests {
             try await repo.deleteUser(user)
             Issue.record("Expected error")
         } catch {
-            // local should be restored
-            #expect(local.createUserCallCount == 1)
+            #expect(local.users.isEmpty)
+            #expect(repo.getRefusedChanges().map(\.operation) == [.delete])
         }
     }
 }
@@ -522,8 +522,8 @@ struct OfflineFirstSyncTests {
         .networkError(.E1000_NO_CONNECTION, message: "Offline", isRetryable: true, underlyingError: nil)
     }
 
-    /// The reconnect subscription may run the same sync concurrently (guarded by `isSyncing`),
-    /// so wait for the queue to drain instead of relying on a single call.
+    /// The reconnect subscription may run the same sync concurrently, so wait for the queue to
+    /// drain instead of relying on a single call.
     private func drain(_ repo: OfflineFirstUserRepositoryImpl) async throws -> Int {
         for _ in 0..<100 {
             await repo.processOfflineChanges()
@@ -542,7 +542,7 @@ struct OfflineFirstSyncTests {
         let analytics = MockAnalyticsTracker()
         let repo = OfflineFirstUserRepositoryImpl(
             localDataSource: local, remoteDataSource: remote,
-            analyticsTracker: analytics, modelContext: container.mainContext
+            analyticsTracker: analytics, pendingChanges: PendingChangeDaoImpl(modelContext: container.mainContext)
         )
 
         remote.shouldThrowError = offlineError()
@@ -563,7 +563,7 @@ struct OfflineFirstSyncTests {
         let analytics = MockAnalyticsTracker()
         let repo = OfflineFirstUserRepositoryImpl(
             localDataSource: MockUserLocalDao(), remoteDataSource: remote,
-            analyticsTracker: analytics, modelContext: container.mainContext
+            analyticsTracker: analytics, pendingChanges: PendingChangeDaoImpl(modelContext: container.mainContext)
         )
 
         remote.shouldThrowError = offlineError()
@@ -573,9 +573,7 @@ struct OfflineFirstSyncTests {
             try await Task.sleep(nanoseconds: 10_000_000)
         }
 
-        if AppConstants.API.maxRetries > 2 {  // the reconnect subscription may have retried once too
-            #expect(repo.getPendingChangesCount() == 1)
-        }
+        #expect(repo.getPendingChangesCount() == 1)
         #expect(analytics.trackedEvents.contains(where: { $0.event == .syncFailed }))
     }
 }

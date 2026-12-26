@@ -85,12 +85,13 @@ final class ApiService {
     
     /// Create new user
     /// POST /api/users
-    func createUser(email: String, firstName: String, lastName: String) async throws -> CreateUserResponse {
+    func createUser(email: String, firstName: String, lastName: String, avatar: String) async throws -> CreateUserResponse {
         let endpoint = "\(baseURL)/users"
         let parameters: [String: Any] = [
             "email": email,
             "first_name": firstName,
-            "last_name": lastName
+            "last_name": lastName,
+            "avatar": avatar
         ]
         
         return try await session.request(
@@ -106,12 +107,13 @@ final class ApiService {
     
     /// Update user (PUT - full update)
     /// PUT /api/users/{id}
-    func updateUser(id: String, email: String, firstName: String, lastName: String) async throws -> UpdateUserResponse {
+    func updateUser(id: String, email: String, firstName: String, lastName: String, avatar: String) async throws -> UpdateUserResponse {
         let endpoint = "\(baseURL)/users/\(id)"
         let parameters: [String: Any] = [
             "email": email,
             "first_name": firstName,
-            "last_name": lastName
+            "last_name": lastName,
+            "avatar": avatar
         ]
         
         return try await session.request(
@@ -157,18 +159,14 @@ final class ApiService {
     func deleteUser(id: String) async throws {
         let endpoint = "\(baseURL)/users/\(id)"
 
-        let response = await session.request(
+        // reqres.in returns 204 No Content on successful delete
+        _ = try await session.request(
             endpoint,
             method: .delete
         )
         .validate()
-        .serializingData()
-        .response
-
-        // reqres.in returns 204 No Content on successful delete
-        guard response.response?.statusCode == 204 else {
-            throw ApiError.unexpectedStatusCode(response.response?.statusCode ?? 0)
-        }
+        .serializingData(emptyResponseCodes: [200, 202, 204, 205])
+        .value
     }
 }
 
@@ -201,6 +199,13 @@ private final class ApiInterceptor: RequestInterceptor, @unchecked Sendable {
         let maxRetries = config.apiMaxRetries
 
         guard request.retryCount < maxRetries else {
+            completion(.doNotRetry)
+            return
+        }
+
+        // Writes are not retried here: the server may have handled a request whose answer was
+        // lost, and the offline queue sends them again anyway
+        guard request.request?.method == .get else {
             completion(.doNotRetry)
             return
         }
@@ -294,31 +299,6 @@ nonisolated struct ReqresUser: Codable, Sendable {
 nonisolated struct Support: Codable, Sendable {
     let url: String
     let text: String
-}
-
-// MARK: - API Error
-
-enum ApiError: LocalizedError {
-    case networkError(Error)
-    case decodingError(Error)
-    case unexpectedStatusCode(Int)
-    case invalidResponse
-    case userNotFound
-    
-    var errorDescription: String? {
-        switch self {
-        case .networkError(let error):
-            return "Network error: \(error.localizedDescription)"
-        case .decodingError(let error):
-            return "Failed to decode response: \(error.localizedDescription)"
-        case .unexpectedStatusCode(let code):
-            return "Unexpected status code: \(code)"
-        case .invalidResponse:
-            return "Invalid response from server"
-        case .userNotFound:
-            return "User not found"
-        }
-    }
 }
 
 // MARK: - Conversion Extensions

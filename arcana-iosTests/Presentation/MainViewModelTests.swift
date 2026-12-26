@@ -22,6 +22,9 @@ struct MainViewModelTests {
     class MockUserService: UserService {
     func syncOfflineChanges() async -> Bool { false }
     func pendingChangesCount() -> Int? { nil }
+    func refusedChanges() -> [PendingChange] { [] }
+    func resendRefusedChanges() async {}
+    func discardRefusedChanges() async {}
 
         var users: [User] = []
         var shouldThrowError: Error?

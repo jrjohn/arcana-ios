@@ -7,10 +7,12 @@
 
 import Foundation
 import LRUCache
-import SwiftData
 import Combine
 
 /// Offline-first repository implementation with caching and sync
+///
+/// Every write is stored together with a queued change and then sent from the queue, online or
+/// offline. Users with an unsent change keep the local version until the server has it.
 final class OfflineFirstUserRepositoryImpl: UserRepository {
 
     // MARK: - Dependencies
@@ -18,27 +20,39 @@ final class OfflineFirstUserRepositoryImpl: UserRepository {
     private let remoteDataSource: UserRemoteDao
     private let cache: LRUCache<String, User>
     private let analyticsTracker: AnalyticsTracker
-    private let modelContext: ModelContext
+    private let pendingChanges: PendingChangeDao
 
     // MARK: - Constants
     private let cacheCapacity = 100
 
     // MARK: - Offline Queue
-    private var isSyncing = false
     private var networkCancellable: AnyCancellable?
+    private var sendTask: Task<Void, Never>?
+    private var retryTask: Task<Void, Never>?
+    private let firstRetryDelay: TimeInterval
+    private var retryDelay: TimeInterval
+    private var changeBeingSent: String?
+    /// Server ids of users created on this device; screens may still hold the first id
+    private var serverIds: [String: String] = [:]
+    /// Errors of refused changes, for the caller that made the change
+    private var refusalErrors: [String: AppError] = [:]
+    private var isPagingLocally = false
 
     init(
         localDataSource: UserLocalDao,
         remoteDataSource: UserRemoteDao,
         analyticsTracker: AnalyticsTracker,
-        modelContext: ModelContext
+        pendingChanges: PendingChangeDao,
+        firstRetryDelay: TimeInterval = 30
     ) {
         self.localDataSource = localDataSource
         self.remoteDataSource = remoteDataSource
         self.cache = LRUCache()
         self.cache.countLimit = cacheCapacity
         self.analyticsTracker = analyticsTracker
-        self.modelContext = modelContext
+        self.pendingChanges = pendingChanges
+        self.firstRetryDelay = firstRetryDelay
+        self.retryDelay = firstRetryDelay
 
         // Start monitoring network connectivity
         setupNetworkMonitoring()
@@ -94,23 +108,27 @@ final class OfflineFirstUserRepositoryImpl: UserRepository {
     }
 
     func getUsers(page: Int, perPage: Int) async throws -> PaginatedResult<User> {
+        if page == 1 {
+            await processOfflineChanges()
+        } else if isPagingLocally {
+            return try await getLocalUsers(page: page, perPage: perPage)
+        }
+
         // Fetch paginated data from remote
         do {
             let result = try await remoteDataSource.getUsers(page: page, perPage: perPage)
+            isPagingLocally = false
 
-            // Cache the users from this page
-            for user in result.items {
-                cache.setValue(user, forKey: user.id)
-            }
-
-            // Save to local database
+            let items: [User]
             if page == 1 {
                 // First page - replace all
-                try await localDataSource.saveUsers(result.items)
+                items = try await store(result.items)
             } else {
                 // Subsequent pages - append
-                for user in result.items {
+                items = withUnsentChanges(result.items)
+                for user in items {
                     try? await localDataSource.updateUser(user)
+                    cache.setValue(user, forKey: user.id)
                 }
             }
 
@@ -120,30 +138,43 @@ final class OfflineFirstUserRepositoryImpl: UserRepository {
                 "total_pages": result.totalPages
             ])
 
-            return result
+            return PaginatedResult(
+                items: items,
+                currentPage: result.currentPage,
+                totalPages: result.totalPages,
+                hasMore: result.hasMore
+            )
         } catch {
             let appError = AppError.from(error)
 
-            // If offline and first page, try to use local data
-            if case .networkError(.E1000_NO_CONNECTION, _, _, _) = appError, page == 1 {
+            // Without a connection, show what this device has
+            if case .networkError = appError, page == 1 {
                 analyticsTracker.trackEvent(.offlineModeEnabled)
-
-                let localUsers = try await localDataSource.getUsers()
-                let pageUsers = Array(localUsers.prefix(perPage))
-
-                return PaginatedResult(
-                    items: pageUsers,
-                    currentPage: 1,
-                    totalPages: (localUsers.count + perPage - 1) / perPage,
-                    hasMore: localUsers.count > perPage
-                )
+                isPagingLocally = true
+                return try await getLocalUsers(page: page, perPage: perPage)
             }
 
             throw appError
         }
     }
+
+    private func getLocalUsers(page: Int, perPage: Int) async throws -> PaginatedResult<User> {
+        let localUsers = try await localDataSource.getUsers()
+        return PaginatedResult(
+            items: Array(localUsers.dropFirst((page - 1) * perPage).prefix(perPage)),
+            currentPage: page,
+            totalPages: (localUsers.count + perPage - 1) / perPage,
+            hasMore: localUsers.count > page * perPage
+        )
+    }
     
     func getUser(id: String) async throws -> User {
+        let id = serverIds[id] ?? id
+
+        if unsentChanges().contains(where: { $0.userId == id && $0.operation == .delete }) {
+            throw AppError.serverError(.E3002_NOT_FOUND, statusCode: 404, message: "User was deleted on this device")
+        }
+
         // 1. Try cache first
         if let cachedUser = cache.value(forKey: id) {
             analyticsTracker.trackEvent(.cacheHit, params: [
@@ -183,113 +214,15 @@ final class OfflineFirstUserRepositoryImpl: UserRepository {
     }
     
     func createUser(_ user: User) async throws -> User {
-        // 1. Optimistic update - save locally first
-        try await localDataSource.createUser(user)
-        cache.setValue(user, forKey: user.id)
-
-        // 2. Try to sync with remote
-        do {
-            let createdUser = try await remoteDataSource.createUser(user)
-
-            // Update local with server response
-            try await localDataSource.updateUser(createdUser)
-            cache.setValue(createdUser, forKey: createdUser.id)
-
-            return createdUser
-        } catch {
-            let appError = AppError.from(error)
-
-            // If offline, queue for later sync
-            if case .networkError(.E1000_NO_CONNECTION, _, _, _) = appError {
-                await queuePendingChange(userId: user.id, operation: .create, user: user)
-
-                analyticsTracker.trackEvent(.offlineDataAccessed, params: [
-                    "operation": "createUser",
-                    "userId": user.id
-                ])
-                analyticsTracker.trackEvent(.pendingChangesQueued, params: [
-                    "operation": "create",
-                    "userId": user.id
-                ])
-                return user
-            }
-
-            // For other errors, rollback local changes
-            try await localDataSource.deleteUser(user)
-            cache.removeValue(forKey: user.id)
-
-            throw appError
-        }
+        try await write(.create, user)
     }
     
     func updateUser(_ user: User) async throws -> User {
-        // 1. Save locally first
-        try await localDataSource.updateUser(user)
-        cache.setValue(user, forKey: user.id)
-
-        // 2. Try to sync with remote
-        do {
-            let updatedUser = try await remoteDataSource.updateUser(user)
-
-            // Update local with server response
-            try await localDataSource.updateUser(updatedUser)
-            cache.setValue(updatedUser, forKey: updatedUser.id)
-
-            return updatedUser
-        } catch {
-            let appError = AppError.from(error)
-
-            // If offline, queue for later sync
-            if case .networkError(.E1000_NO_CONNECTION, _, _, _) = appError {
-                await queuePendingChange(userId: user.id, operation: .update, user: user)
-
-                analyticsTracker.trackEvent(.offlineDataAccessed, params: [
-                    "operation": "updateUser",
-                    "userId": user.id
-                ])
-                analyticsTracker.trackEvent(.pendingChangesQueued, params: [
-                    "operation": "update",
-                    "userId": user.id
-                ])
-                return user
-            }
-
-            throw appError
-        }
+        try await write(.update, user)
     }
     
     func deleteUser(_ user: User) async throws {
-        // 1. Delete locally first
-        try await localDataSource.deleteUser(user)
-        cache.removeValue(forKey: user.id)
-
-        // 2. Try to sync with remote
-        do {
-            try await remoteDataSource.deleteUser(user)
-        } catch {
-            let appError = AppError.from(error)
-
-            // If offline, queue for later sync
-            if case .networkError(.E1000_NO_CONNECTION, _, _, _) = appError {
-                await queuePendingChange(userId: user.id, operation: .delete, user: user)
-
-                analyticsTracker.trackEvent(.offlineDataAccessed, params: [
-                    "operation": "deleteUser",
-                    "userId": user.id
-                ])
-                analyticsTracker.trackEvent(.pendingChangesQueued, params: [
-                    "operation": "delete",
-                    "userId": user.id
-                ])
-                return
-            }
-
-            // For other errors, restore locally
-            try await localDataSource.createUser(user)
-            cache.setValue(user, forKey: user.id)
-
-            throw appError
-        }
+        _ = try await write(.delete, user)
     }
     
     func searchUsers(query: String) async throws -> [User] {
@@ -312,6 +245,7 @@ final class OfflineFirstUserRepositoryImpl: UserRepository {
         analyticsTracker.trackEvent(.cacheCleared)
         
         // Fetch from remote
+        await processOfflineChanges()
         return try await fetchUsersFromRemote()
     }
     
@@ -321,20 +255,12 @@ final class OfflineFirstUserRepositoryImpl: UserRepository {
         do {
             let remoteUsers = try await remoteDataSource.getUsers()
             
-            // Save to local database
-            try await localDataSource.saveUsers(remoteUsers)
-            
-            // Update cache
-            for user in remoteUsers {
-                cache.setValue(user, forKey: user.id)
-            }
-            
-            return remoteUsers
+            return try await store(remoteUsers)
         } catch {
             let appError = AppError.from(error)
             
             // If offline, try to use stale local data
-            if case .networkError(.E1000_NO_CONNECTION, _, _, _) = appError {
+            if case .networkError = appError {
                 analyticsTracker.trackEvent(.offlineModeEnabled)
                 
                 let localUsers = try await localDataSource.getUsers()
@@ -350,13 +276,8 @@ final class OfflineFirstUserRepositoryImpl: UserRepository {
     
     private func syncUsersInBackground() async throws {
         do {
-            let remoteUsers = try await remoteDataSource.getUsers()
-            try await localDataSource.saveUsers(remoteUsers)
-
-            // Update cache
-            for user in remoteUsers {
-                cache.setValue(user, forKey: user.id)
-            }
+            await processOfflineChanges()
+            let remoteUsers = try await store(remoteDataSource.getUsers())
 
             analyticsTracker.trackEvent(.backgroundSyncCompleted, params: [
                 "count": remoteUsers.count
@@ -366,28 +287,84 @@ final class OfflineFirstUserRepositoryImpl: UserRepository {
         }
     }
 
+    // MARK: - Unsent Changes over Server Data
+
+    /// What is left to send, one change per user
+    private func unsentChanges() -> [PendingChange] {
+        Self.merged((try? pendingChanges.getAll()) ?? [], except: nil).changes
+    }
+
+    /// Replace the local users by the server's, except those with unsent changes
+    /// - Returns: `users` with the unsent changes and the users created on this device
+    private func store(_ users: [User]) async throws -> [User] {
+        let changes = unsentChanges()
+        let listed = Set(users.map(\.id))
+        let created = changes.filter { $0.operation == .create && !listed.contains($0.userId) }.map(\.user)
+        let editedElsewhere = changes.filter { $0.operation == .update && !listed.contains($0.userId) }.map(\.user)
+        let result = created + withUnsentChanges(users)
+
+        try await localDataSource.saveUsers(result + editedElsewhere)
+        for change in changes where change.operation == .delete {
+            cache.removeValue(forKey: change.userId)
+        }
+        for user in result {
+            cache.setValue(user, forKey: user.id)
+        }
+        return result
+    }
+
+    private func withUnsentChanges(_ users: [User]) -> [User] {
+        let changes = Dictionary(unsentChanges().map { ($0.userId, $0) }, uniquingKeysWith: { $1 })
+        return users.compactMap { user in
+            guard let change = changes[user.id] else { return user }
+            return change.operation == .delete ? nil : change.user
+        }
+    }
+
     // MARK: - Offline Queue Management
 
-    /// Queue a change for later sync when offline
-    private func queuePendingChange(userId: String, operation: PendingChangeOperation, user: User) async {
+    /// Store the change on this device, then send it.
+    /// - Throws: the server's refusal; the change is kept nevertheless.
+    private func write(_ operation: PendingChangeOperation, _ user: User) async throws -> User {
+        let user = user.withId(serverIds[user.id] ?? user.id)
         let change = PendingChange(
             id: UUID().uuidString,
-            userId: userId,
+            userId: user.id,
             operation: operation,
             user: user,
-            timestamp: Date(),
-            retryCount: 0,
-            lastError: nil
+            timestamp: Date()
         )
 
-        guard let entity = PendingChangeEntity.from(change: change) else {
-            return
+        do {
+            // The DAOs share one context: saving the user saves the queued change too
+            try pendingChanges.put(change)
+            switch operation {
+            case .create: try await localDataSource.createUser(user)
+            case .update: try await localDataSource.updateUser(user)
+            case .delete: try await localDataSource.deleteUser(user)
+            }
+            try pendingChanges.save()
+        } catch {
+            pendingChanges.rollback()
+            throw AppError.from(error)
+        }
+        if operation == .delete {
+            cache.removeValue(forKey: user.id)
+        } else {
+            cache.setValue(user, forKey: user.id)
         }
 
-        await MainActor.run {
-            modelContext.insert(entity)
-            try? modelContext.save()
+        await processOfflineChanges()
+
+        if let refusal = refusalErrors.removeValue(forKey: change.id) {
+            throw refusal
         }
+        if unsentChanges().contains(where: { $0.id == change.id }) {
+            let params = ["operation": operation.rawValue, "userId": user.id]
+            analyticsTracker.trackEvent(.offlineDataAccessed, params: params)
+            analyticsTracker.trackEvent(.pendingChangesQueued, params: params)
+        }
+        return cache.value(forKey: serverIds[user.id] ?? user.id) ?? user
     }
 
     /// Setup network monitoring to auto-sync when connection is restored
@@ -405,103 +382,206 @@ final class OfflineFirstUserRepositoryImpl: UserRepository {
         }
     }
 
-    /// Process all pending offline changes
+    /// Send all pending offline changes. A call during a running pass waits for that pass,
+    /// which also sends what was queued meanwhile.
     @MainActor
     @discardableResult
     func processOfflineChanges() async -> Bool {
-        guard !isSyncing else { return true }
-        isSyncing = true
-        defer { isSyncing = false }
+        let task = sendTask ?? Task { await sendPendingChanges() }
+        sendTask = task
+        await task.value
+        return true
+    }
 
-        // Fetch all pending changes
-        let descriptor = FetchDescriptor<PendingChangeEntity>(
-            sortBy: [SortDescriptor(\.timestamp)]
-        )
+    private func sendPendingChanges() async {
+        var failedUsers = Set<String>()
+        var attempted = Set<String>()
+        var isConnected = true
 
-        guard let pendingEntities = try? modelContext.fetch(descriptor) else {
-            return true
-        }
-
-        guard !pendingEntities.isEmpty else {
-            return true
-        }
-
-        analyticsTracker.trackEvent(.syncStarted, params: [
-            "pending_count": pendingEntities.count
-        ])
-
-        var successCount = 0
-        var failedCount = 0
-
-        for entity in pendingEntities {
-            guard let change = entity.toPendingChange() else {
-                modelContext.delete(entity)
-                continue
-            }
-
+        while isConnected, let change = nextChange(except: failedUsers, attempted) {
+            attempted.insert(change.id)
+            changeBeingSent = change.id
             do {
-                // Process the change
-                switch change.operation {
-                case .create:
-                    _ = try await remoteDataSource.createUser(change.user)
-                case .update:
-                    _ = try await remoteDataSource.updateUser(change.user)
-                case .delete:
-                    try await remoteDataSource.deleteUser(change.user)
-                }
-
-                // Success - remove from queue
-                modelContext.delete(entity)
-                successCount += 1
-
+                try await send(change)
                 analyticsTracker.trackEvent(.syncCompleted, params: [
                     "operation": change.operation.rawValue,
                     "userId": change.userId
                 ])
-
             } catch {
-                failedCount += 1
                 let appError = AppError.from(error)
-
-                // Update retry count and error
-                entity.retryCount += 1
-                entity.lastError = appError.message
-
-                analyticsTracker.trackEvent(.syncFailed, params: [
-                    "operation": change.operation.rawValue,
-                    "userId": change.userId,
-                    "retry_count": entity.retryCount,
-                    "error": appError.errorCode.code
-                ])
-
-                // Remove from queue if max retries exceeded
-                if entity.retryCount >= AppConstants.API.maxRetries {
-                    modelContext.delete(entity)
-                    analyticsTracker.trackEvent(.syncFailed, params: [
-                        "operation": change.operation.rawValue,
-                        "userId": change.userId,
-                        "max_retries_exceeded": true
-                    ])
+                keep(change, after: appError)
+                if appError.isTemporary {
+                    failedUsers.insert(change.userId)
+                }
+                if case .networkError = appError {
+                    isConnected = false
                 }
             }
+            changeBeingSent = nil
         }
 
-        // Save changes
-        try? modelContext.save()
+        mergePendingChanges()
+        sendTask = nil
+        scheduleRetry()
+    }
 
-        if successCount > 0 || failedCount > 0 {
-            analyticsTracker.trackEvent(.syncCompleted, params: [
-                "success_count": successCount,
-                "failed_count": failedCount
-            ])
+    private func nextChange(except failedUsers: Set<String>, _ attempted: Set<String>) -> PendingChange? {
+        mergePendingChanges()
+        return unsentChanges().first {
+            !$0.isRefused && !failedUsers.contains($0.userId) && !attempted.contains($0.id)
         }
-        return true
+    }
+
+    private func send(_ change: PendingChange) async throws {
+        switch change.operation {
+        case .create:
+            let createdUser = try await remoteDataSource.createUser(change.user)
+            try await finish(change, with: createdUser)
+        case .update:
+            let updatedUser = try await remoteDataSource.updateUser(change.user)
+            try await finish(change, with: updatedUser)
+        case .delete:
+            do {
+                try await remoteDataSource.deleteUser(change.user)
+            } catch let error where [404, 410].contains(AppError.from(error).statusCode) {
+                // Already gone: that is what the user wanted
+            }
+            try await finish(change, with: nil)
+        }
+    }
+
+    /// Take a delivered change off the queue and store the server's answer, unless the user has
+    /// changed the same user again meanwhile
+    private func finish(_ change: PendingChange, with answer: User?) async throws {
+        try pendingChanges.remove(id: change.id)
+        let newerChanges = try pendingChanges.getAll().filter { $0.userId == change.userId && $0.id != change.id }
+        var localUser = newerChanges.isEmpty ? answer : nil
+
+        if let answer, answer.id != change.userId {
+            serverIds[change.userId] = answer.id
+            for var newer in newerChanges {
+                newer.userId = answer.id
+                newer.user = newer.user.withId(answer.id)
+                try pendingChanges.put(newer)
+            }
+            if let newest = newerChanges.last, newest.operation != .delete {
+                localUser = newest.user.withId(answer.id)
+            }
+        }
+        // Without this save a change that was sent would be sent again after a restart
+        try pendingChanges.save()
+
+        if let localUser {
+            try await localDataSource.updateUser(localUser)
+            cache.setValue(localUser, forKey: localUser.id)
+        }
+        if let answer, answer.id != change.userId {
+            try await localDataSource.deleteUser(change.user)
+            cache.removeValue(forKey: change.userId)
+        }
+    }
+
+    /// Keep a change that was not delivered: for the next pass, or as refused for the user
+    private func keep(_ change: PendingChange, after error: AppError) {
+        var change = change
+        change.retryCount += 1
+        change.lastError = error.message
+        if !error.isTemporary {
+            change.refusal = error.statusCode.map { "HTTP \($0)" } ?? error.errorCode.code
+            refusalErrors[change.id] = error
+        }
+        try? pendingChanges.put(change)
+        try? pendingChanges.save()
+
+        analyticsTracker.trackEvent(.syncFailed, params: [
+            "operation": change.operation.rawValue,
+            "userId": change.userId,
+            "retry_count": change.retryCount,
+            "error": error.errorCode.code
+        ])
+    }
+
+    /// Replace several changes of one user by one with the same effect
+    private func mergePendingChanges() {
+        guard let all = try? pendingChanges.getAll() else { return }
+        let (changes, obsolete) = Self.merged(all, except: changeBeingSent)
+        guard !obsolete.isEmpty else { return }
+        obsolete.forEach { try? pendingChanges.remove(id: $0) }
+        changes.forEach { try? pendingChanges.put($0) }
+        try? pendingChanges.save()
+    }
+
+    private static func merged(_ all: [PendingChange], except fixedId: String?) -> (changes: [PendingChange], obsolete: [String]) {
+        var changes: [PendingChange] = []
+        for change in all {
+            if let index = changes.firstIndex(where: { $0.userId == change.userId && $0.id != fixedId }) {
+                let merged = changes.remove(at: index).followed(by: change)
+                if let merged { changes.insert(merged, at: index) }
+            } else {
+                changes.append(change)
+            }
+        }
+        let kept = Set(changes.map(\.id))
+        return (changes, all.map(\.id).filter { !kept.contains($0) })
+    }
+
+    /// A server that was down does not cause a "connected" event, so try again on a timer
+    private func scheduleRetry() {
+        retryTask?.cancel()
+        guard unsentChanges().contains(where: { !$0.isRefused }) else {
+            retryDelay = firstRetryDelay
+            return
+        }
+        let delay = retryDelay
+        retryDelay = min(delay * 2, firstRetryDelay * 10)
+        retryTask = Task { [weak self] in
+            guard (try? await Task.sleep(for: .seconds(delay))) != nil else { return }
+            // In a task of its own, so that scheduling the next retry does not cancel the request
+            Task { await self?.processOfflineChanges() }
+        }
     }
 
     /// Get count of pending changes
     @MainActor
     func getPendingChangesCount() -> Int? {
-        let descriptor = FetchDescriptor<PendingChangeEntity>()
-        return (try? modelContext.fetchCount(descriptor)) ?? 0
+        unsentChanges().filter { !$0.isRefused }.count
+    }
+
+    @MainActor
+    func getRefusedChanges() -> [PendingChange] {
+        unsentChanges().filter(\.isRefused)
+    }
+
+    @MainActor
+    func resendRefusedChanges() async {
+        for var change in getRefusedChanges() {
+            change.refusal = nil
+            try? pendingChanges.put(change)
+        }
+        try? pendingChanges.save()
+        await processOfflineChanges()
+    }
+
+    @MainActor
+    func discardRefusedChanges() async {
+        for change in getRefusedChanges() {
+            try? pendingChanges.remove(id: change.id)
+            try? pendingChanges.save()
+            cache.removeValue(forKey: change.userId)
+
+            var isGone = change.operation == .create
+            if !isGone {
+                do {
+                    let user = try await remoteDataSource.getUser(id: change.userId)
+                    try await localDataSource.updateUser(user)
+                } catch {
+                    // Otherwise the next list sync brings the server's version back
+                    isGone = AppError.from(error).statusCode == 404
+                }
+            }
+            if isGone {
+                try? await localDataSource.deleteUser(change.user)
+            }
+        }
     }
 }

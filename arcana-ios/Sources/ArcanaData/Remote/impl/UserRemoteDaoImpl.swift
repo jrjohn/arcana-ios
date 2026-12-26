@@ -63,7 +63,7 @@ final class UserRemoteDaoImpl: UserRemoteDao {
                 "endpoint": "GET /users",
                 "operation": "getUsers"
             ])
-            throw mapError(error)
+            throw AppError.from(error)
         }
     }
 
@@ -101,7 +101,7 @@ final class UserRemoteDaoImpl: UserRemoteDao {
                 "operation": "getUsers",
                 "page": page
             ])
-            throw mapError(error)
+            throw AppError.from(error)
         }
     }
     
@@ -128,7 +128,7 @@ final class UserRemoteDaoImpl: UserRemoteDao {
                 "operation": "getUser",
                 "user_id": id
             ])
-            throw mapError(error)
+            throw AppError.from(error)
         }
     }
     
@@ -142,7 +142,8 @@ final class UserRemoteDaoImpl: UserRemoteDao {
             let response = try await apiService.createUser(
                 email: user.email,
                 firstName: user.firstName,
-                lastName: user.lastName
+                lastName: user.lastName,
+                avatar: user.avatar
             )
             
             // Create a new user with the returned ID
@@ -169,7 +170,7 @@ final class UserRemoteDaoImpl: UserRemoteDao {
                 "endpoint": "POST /users",
                 "operation": "createUser"
             ])
-            throw mapError(error)
+            throw AppError.from(error)
         }
     }
     
@@ -185,7 +186,8 @@ final class UserRemoteDaoImpl: UserRemoteDao {
                 id: user.id,
                 email: user.email,
                 firstName: user.firstName,
-                lastName: user.lastName
+                lastName: user.lastName,
+                avatar: user.avatar
             )
             
             // Create updated user with response data
@@ -213,7 +215,7 @@ final class UserRemoteDaoImpl: UserRemoteDao {
                 "operation": "updateUser",
                 "user_id": user.id
             ])
-            throw mapError(error)
+            throw AppError.from(error)
         }
     }
     
@@ -239,7 +241,7 @@ final class UserRemoteDaoImpl: UserRemoteDao {
                 "operation": "deleteUser",
                 "user_id": user.id
             ])
-            throw mapError(error)
+            throw AppError.from(error)
         }
     }
     
@@ -262,29 +264,6 @@ final class UserRemoteDaoImpl: UserRemoteDao {
     }
     
     // MARK: - Helper Methods
-    
-    private func mapError(_ error: Error) -> AppError {
-        if let apiError = error as? ApiError {
-            switch apiError {
-            case .networkError:
-                return .networkError(.E1003_NETWORK_IO, message: "Network connection failed", isRetryable: true, underlyingError: error)
-            case .decodingError:
-                return .unknownError(.E9004_DESERIALIZATION_ERROR, message: "Failed to parse response", underlyingError: error)
-            case .unexpectedStatusCode(let code):
-                if code == 404 {
-                    return .serverError(.E3002_NOT_FOUND, statusCode: code, message: "User not found")
-                } else {
-                    return .serverError(.E3000_SERVER_ERROR, statusCode: code, message: "Server error: \(code)")
-                }
-            case .invalidResponse:
-                return .unknownError(.E9004_DESERIALIZATION_ERROR, message: "Invalid response format", underlyingError: error)
-            case .userNotFound:
-                return .serverError(.E3002_NOT_FOUND, statusCode: 404, message: "User not found")
-            }
-        }
-        
-        return .unknownError(.E9000_UNKNOWN, message: "An unexpected error occurred", underlyingError: error)
-    }
     
     private func parseDate(_ dateString: String) -> Date? {
         let formatter = ISO8601DateFormatter()

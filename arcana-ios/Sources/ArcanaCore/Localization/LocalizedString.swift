@@ -100,6 +100,14 @@ nonisolated enum L10n {
         static let action: LocalizedKey = "sync.action"
         /// Plural, one argument: number of pending changes
         static let pendingChanges: LocalizedKey = "sync.pending_changes"
+        static let refusedTitle: LocalizedKey = "sync.refused_title"
+        static let refusedHint: LocalizedKey = "sync.refused_hint"
+        /// Arguments: user name, reason such as "HTTP 422"
+        static let refusedCreate: LocalizedKey = "sync.refused_create"
+        static let refusedUpdate: LocalizedKey = "sync.refused_update"
+        static let refusedDelete: LocalizedKey = "sync.refused_delete"
+        static let resend: LocalizedKey = "sync.resend"
+        static let discard: LocalizedKey = "sync.discard"
     }
 
     // MARK: - User Detail

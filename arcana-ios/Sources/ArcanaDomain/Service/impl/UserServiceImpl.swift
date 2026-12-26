@@ -256,4 +256,19 @@ final class UserServiceImpl: UserService {
     func pendingChangesCount() -> Int? {
         repository.getPendingChangesCount()
     }
+
+    @MainActor
+    func refusedChanges() -> [PendingChange] {
+        repository.getRefusedChanges()
+    }
+
+    @MainActor
+    func resendRefusedChanges() async {
+        await repository.resendRefusedChanges()
+    }
+
+    @MainActor
+    func discardRefusedChanges() async {
+        await repository.discardRefusedChanges()
+    }
 }

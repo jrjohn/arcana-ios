@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import Alamofire
 
 /// Application-level error types with associated error codes
 enum AppError: Error {
@@ -72,6 +73,30 @@ enum AppError: Error {
         }
     }
     
+    /// HTTP status of the server's answer, if there was one
+    var statusCode: Int? {
+        switch self {
+        case .serverError(_, let statusCode, _):
+            return statusCode
+        case .authError(.E4001_UNAUTHORIZED, _):
+            return 401
+        case .authError(.E4002_FORBIDDEN, _):
+            return 403
+        case .conflictError:
+            return 409
+        default:
+            return nil
+        }
+    }
+
+    /// Whether the same request can succeed later without a change: there was no answer
+    /// (whatever the reason), or the server is overloaded or broken. Everything else is a refusal.
+    var isTemporary: Bool {
+        if case .networkError = self { return true }
+        guard let statusCode else { return false }
+        return statusCode >= 500 || [408, 425, 429].contains(statusCode)
+    }
+
     /// The underlying system error if available
     var underlyingError: Error? {
         switch self {
@@ -91,6 +116,15 @@ enum AppError: Error {
             return appError
         }
         
+        // Alamofire wraps both the HTTP status and the URLError / DecodingError
+        if let afError = error as? AFError {
+            return from(afError)
+        }
+
+        if error is CancellationError {
+            return from(URLError(.cancelled))
+        }
+
         // URLError (network errors)
         if let urlError = error as? URLError {
             switch urlError.code {
@@ -166,6 +200,26 @@ enum AppError: Error {
         )
     }
     
+    private static func from(_ afError: AFError) -> AppError {
+        if case .responseValidationFailed(.unacceptableStatusCode(let statusCode)) = afError {
+            return fromHTTPResponse(statusCode: statusCode, data: Data("HTTP \(statusCode)".utf8))
+        }
+        if case .explicitlyCancelled = afError {
+            return from(URLError(.cancelled))
+        }
+        if let underlyingError = afError.underlyingError {
+            return from(underlyingError)
+        }
+        if case .responseSerializationFailed = afError {
+            return .unknownError(
+                .E9004_DESERIALIZATION_ERROR,
+                message: "Failed to parse server response",
+                underlyingError: afError
+            )
+        }
+        return .unknownError(.E9000_UNKNOWN, message: afError.localizedDescription, underlyingError: afError)
+    }
+
     /// Create an AppError from HTTP response
     static func fromHTTPResponse(statusCode: Int, data: Data?) -> AppError {
         let message = data.flatMap { String(data: $0, encoding: .utf8) } ?? "Unknown error"

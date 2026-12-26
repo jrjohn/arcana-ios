@@ -46,7 +46,20 @@ protocol UserRepository {
     @MainActor
     func processOfflineChanges() async -> Bool
 
-    /// Number of queued offline changes, or `nil` when this repository has no offline queue.
+    /// Number of queued offline changes that wait to be sent, or `nil` when this repository has
+    /// no offline queue. Refused changes are not counted.
     @MainActor
     func getPendingChangesCount() -> Int?
+
+    /// Changes the server refused. They are kept until the user decides.
+    @MainActor
+    func getRefusedChanges() -> [PendingChange]
+
+    /// Send the refused changes again
+    @MainActor
+    func resendRefusedChanges() async
+
+    /// Give the refused changes up and go back to the server's version
+    @MainActor
+    func discardRefusedChanges() async
 }

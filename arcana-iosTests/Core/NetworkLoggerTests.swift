@@ -42,6 +42,18 @@ struct NetworkLoggerTests {
         #expect(logger.sanitizeHeaderValue(key: "Accept", value: "a") == "a")
     }
 
+    @Test("sensitive response headers are redacted too")
+    func sensitiveResponseHeadersRedacted() throws {
+        let response = try #require(HTTPURLResponse(
+            url: URL(string: "https://example.test")!, statusCode: 200, httpVersion: nil,
+            headerFields: ["Set-Cookie": "session=secret", "Content-Type": "application/json"]
+        ))
+        let out = NetworkLogger(configuration: .default).formatResponseHeaders(response)
+        #expect(out.contains("Set-Cookie: ***REDACTED***"))
+        #expect(!out.contains("secret"))
+        #expect(out.contains("Content-Type: application/json"))
+    }
+
     @Test("headers and body logging are configurable")
     func headersAndBodyConfigurable() {
         let config = NetworkLoggerConfiguration(enabled: true, logHeaders: false, logBody: false, logLevel: .info)

@@ -48,6 +48,13 @@
 "sync.syncing" = "Syncing...";
 "sync.connected" = "Connected";
 "sync.action" = "Sync";
+"sync.refused_title" = "Not accepted by the server";
+"sync.refused_hint" = "These changes are kept on this device. Send them again, edit the user, or discard them.";
+"sync.refused_create" = "Create %1$@ (%2$@)";
+"sync.refused_update" = "Edit %1$@ (%2$@)";
+"sync.refused_delete" = "Delete %1$@ (%2$@)";
+"sync.resend" = "Send again";
+"sync.discard" = "Discard";
 
 // MARK: - User Detail
 "user_detail.title" = "User Details";

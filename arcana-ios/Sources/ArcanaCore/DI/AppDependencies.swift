@@ -108,15 +108,12 @@ struct AppDependencies {
             )
         }
         
-        // Get model context
-        let modelContext = modelContainer.mainContext
-
         // Create repository
         let repository = OfflineFirstUserRepositoryImpl(
             localDataSource: localDataSource,
             remoteDataSource: remoteDataSource,
             analyticsTracker: analyticsTracker,
-            modelContext: modelContext
+            pendingChanges: PendingChangeDaoImpl(modelContext: modelContainer.mainContext)
         )
         
         // Create service
@@ -166,7 +163,8 @@ extension AppDependencies {
     ///     }
     /// }
     /// ```
-    static func createModelContainer() -> ModelContainer {
+    /// - Parameter url: where the database is; tests open a file of their own
+    static func createModelContainer(url: URL? = nil) -> ModelContainer {
         let schema = Schema([
             UserEntity.self,
             AnalyticsEventEntity.self,
@@ -174,10 +172,8 @@ extension AppDependencies {
         ])
 
         // Try persistent storage first
-        let modelConfiguration = ModelConfiguration(
-            schema: schema,
-            isStoredInMemoryOnly: false
-        )
+        let modelConfiguration = url.map { ModelConfiguration(schema: schema, url: $0) }
+            ?? ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
 
         do {
             return try ModelContainer(
@@ -302,6 +298,9 @@ extension AppDependencies {
 private final class MockUserService: UserService {
     func syncOfflineChanges() async -> Bool { false }
     func pendingChangesCount() -> Int? { nil }
+    func refusedChanges() -> [PendingChange] { [] }
+    func resendRefusedChanges() async {}
+    func discardRefusedChanges() async {}
 
     var getUsersResult: Result<[User], Error> = .success([])
 
@@ -392,6 +391,9 @@ private final class MockAnalyticsTracker: AnalyticsTracker {
 private final class MockUserRepository: UserRepository {
     func processOfflineChanges() async -> Bool { false }
     func getPendingChangesCount() -> Int? { nil }
+    func getRefusedChanges() -> [PendingChange] { [] }
+    func resendRefusedChanges() async {}
+    func discardRefusedChanges() async {}
 
     var getUsersResult: Result<[User], Error> = .success([])
 

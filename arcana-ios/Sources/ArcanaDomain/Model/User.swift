@@ -35,6 +35,19 @@ nonisolated struct User: Identifiable, Codable, Equatable, Sendable {
         self.updatedAt = updatedAt
     }
     
+    /// The same user under another id (the server gives a new user its own)
+    func withId(_ id: String) -> User {
+        User(
+            id: id,
+            email: email,
+            firstName: firstName,
+            lastName: lastName,
+            avatar: avatar,
+            createdAt: createdAt,
+            updatedAt: updatedAt
+        )
+    }
+
     var fullName: String {
         "\(firstName) \(lastName)"
     }

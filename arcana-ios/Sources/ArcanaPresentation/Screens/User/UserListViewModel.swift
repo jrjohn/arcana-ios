@@ -25,6 +25,8 @@ final class UserListViewModel {
         case retryLastOperation
         case syncOfflineChanges
         case updatePendingChangesCount(Int)
+        case resendRefusedChanges
+        case discardRefusedChanges
     }
 
     // MARK: - Effect
@@ -45,6 +47,7 @@ final class UserListViewModel {
         var searchQuery: String = ""
         var filteredUsers: [User] = []
         var pendingChangesCount: Int = 0
+        var refusedChanges: [PendingChange] = []
         var currentPage: Int = 1
         var totalPages: Int = 1
         var hasMorePages: Bool = false
@@ -99,7 +102,16 @@ final class UserListViewModel {
             return await syncOfflineChanges()
         case .updatePendingChangesCount(let count):
             output.pendingChangesCount = count
+            output.refusedChanges = userService.refusedChanges()
             return nil
+
+        case .resendRefusedChanges:
+            await userService.resendRefusedChanges()
+            return await reloadAfterRefusal()
+
+        case .discardRefusedChanges:
+            await userService.discardRefusedChanges()
+            return await reloadAfterRefusal()
         }
     }
 
@@ -287,6 +299,12 @@ final class UserListViewModel {
             "operation": String(describing: operation)
         ])
         return .showError(error)
+    }
+
+    private func reloadAfterRefusal() async -> Effect? {
+        output.pendingChangesCount = userService.pendingChangesCount() ?? 0
+        output.refusedChanges = userService.refusedChanges()
+        return await loadUsers()
     }
 
     private func syncOfflineChanges() async -> Effect? {
