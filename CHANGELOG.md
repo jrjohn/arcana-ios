@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.1](https://github.com/jrjohn/arcana-ios/compare/v1.4.0...v1.4.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* deliver changes made without a working connection ([#59](https://github.com/jrjohn/arcana-ios/issues/59)) ([c97e637](https://github.com/jrjohn/arcana-ios/commit/c97e6374328102352b06a5faf003b7cc148a40ff))
+
 ## [1.4.0](https://github.com/jrjohn/arcana-ios/compare/v1.3.5...v1.4.0) (2026-12-25)
 
 
