@@ -140,10 +140,7 @@ final class NetworkLogger: EventMonitor {
 
             // Log headers
             if configuration.logHeaders {
-                logMessage += "\n├─ Headers:"
-                for (key, value) in urlResponse.allHeaderFields {
-                    logMessage += "\n│  ├─ \(key): \(value)"
-                }
+                logMessage += formatResponseHeaders(urlResponse)
             }
         }
 
@@ -189,6 +186,13 @@ final class NetworkLogger: EventMonitor {
         }
 
         log(logMessage, level: logLevel)
+    }
+
+    func formatResponseHeaders(_ response: HTTPURLResponse) -> String {
+        response.allHeaderFields.reduce("\n├─ Headers:") { message, header in
+            let key = "\(header.key)"
+            return message + "\n│  ├─ \(key): \(sanitizeHeaderValue(key: key, value: "\(header.value)"))"
+        }
     }
 
     func sanitizeHeaderValue(key: String, value: String) -> String {

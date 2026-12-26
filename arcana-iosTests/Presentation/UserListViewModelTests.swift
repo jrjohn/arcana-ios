@@ -381,7 +381,11 @@ struct UserListViewModelTests {
 
     @Test("pending changes count can be updated")
     func testUpdatePendingChangesCount() async {
-        let viewModel = UserListViewModel()
+        let viewModel = withDependencies {
+            $0.userService = MockUserService()
+        } operation: {
+            UserListViewModel()
+        }
         #expect(viewModel.output.pendingChangesCount == 0)
 
         await viewModel.input(.updatePendingChangesCount(5))
@@ -394,6 +398,9 @@ struct UserListViewModelTests {
 class MockUserService: UserService {
     func syncOfflineChanges() async -> Bool { false }
     func pendingChangesCount() -> Int? { nil }
+    func refusedChanges() -> [PendingChange] { [] }
+    func resendRefusedChanges() async {}
+    func discardRefusedChanges() async {}
 
     var usersToReturn: [User] = []
     var searchResults: [User] = []

@@ -12,6 +12,9 @@ import Foundation
 final class MockUserRepository: UserRepository {
     func processOfflineChanges() async -> Bool { false }
     func getPendingChangesCount() -> Int? { nil }
+    func getRefusedChanges() -> [PendingChange] { [] }
+    func resendRefusedChanges() async {}
+    func discardRefusedChanges() async {}
 
     var users: [User] = []
     var shouldThrowError: AppError?

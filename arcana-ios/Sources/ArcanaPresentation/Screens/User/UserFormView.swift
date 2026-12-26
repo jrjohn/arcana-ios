@@ -283,6 +283,9 @@ struct FormField: View {
 private class PreviewUserService: UserService {
     func syncOfflineChanges() async -> Bool { false }
     func pendingChangesCount() -> Int? { nil }
+    func refusedChanges() -> [PendingChange] { [] }
+    func resendRefusedChanges() async {}
+    func discardRefusedChanges() async {}
 
     func getUsers() async throws -> [User] { [] }
     func getUsers(page: Int, perPage: Int) async throws -> PaginatedResult<User> {

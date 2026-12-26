@@ -40,4 +40,16 @@ protocol UserService {
     /// Number of queued offline changes, or `nil` when offline sync is not supported.
     @MainActor
     func pendingChangesCount() -> Int?
+
+    /// Changes the server refused. They are kept until the user decides.
+    @MainActor
+    func refusedChanges() -> [PendingChange]
+
+    /// Send the refused changes again
+    @MainActor
+    func resendRefusedChanges() async
+
+    /// Give the refused changes up and go back to the server's version
+    @MainActor
+    func discardRefusedChanges() async
 }

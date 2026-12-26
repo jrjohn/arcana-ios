@@ -1,6 +1,6 @@
 # README claim -> wiring + tests ledger, checked by arch-qube rule `readme-claims` (#23).
 # Format: https://github.com/jrjohn/arcana-arch-qube/blob/main/docs/readme-claims.md
-# Re-verified against main on 2026-12-10.
+# Re-verified against main on 2026-12-10, offline changes on 2026-12-26.
 # Tests are listed by file: arch-qube <= 0.7.0 does not treat Xcode <Target>Tests/ folders as
 # test code, so test *names* there are not found (fixed in arcana-arch-qube PR #39).
 version: 1
@@ -55,20 +55,32 @@ claims:
       - arcana-iosTests/Domain/UserServiceImplTests.swift
       - arcana-iosTests/OfflineFirstUserRepositoryTests.swift
   - id: offline-first
-    readme: "Full functionality without internet connection"
+    readme: "Lists, creates, edits and deletes users without a connection"
     wired:
       - symbol: OfflineFirstUserRepositoryImpl
         from: arcana-ios/Sources/ArcanaCore/DI/AppDependencies.swift
+      - symbol: PendingChangeDaoImpl
+        from: arcana-ios/Sources/ArcanaCore/DI/AppDependencies.swift
       - PendingChangeEntity
     tests:
+      - arcana-iosTests/Offline/OfflineChangesDeliveryTests.swift
       - arcana-iosTests/OfflineFirstUserRepositoryTests.swift
   - id: auto-sync
-    readme: "Changes made offline are queued and pushed when the network is restored"
+    readme: "Unsent changes are kept on the device and sent when the network is restored, at app start and on a timer"
     wired:
       - processOfflineChanges
       - NetworkMonitor
     tests:
+      - arcana-iosTests/Offline/OfflineChangesDeliveryTests.swift
+      - arcana-iosTests/Offline/RefusedChangesTests.swift
       - arcana-iosTests/OfflineFirstUserRepositoryTests.swift
+  - id: refused-changes
+    readme: "changes the server refuses are listed with Send again and Discard"
+    wired:
+      - resendRefusedChanges
+      - discardRefusedChanges
+    tests:
+      - arcana-iosTests/Offline/RefusedChangesTests.swift
   - id: lru-cache
     readme: "In-memory LRU cache in front of SwiftData and the API"
     wired:

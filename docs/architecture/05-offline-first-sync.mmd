@@ -7,58 +7,29 @@ sequenceDiagram
     participant N as NetworkMonitor
     participant API as Remote API
 
-    Note over U: Offline Mode
+    U->>VM: Create, edit or delete a user
+    VM->>R: createUser / updateUser / deleteUser
+    R->>L: Save the user
+    R->>Q: Queue the change (same save)
 
-    U->>VM: Create User
-    VM->>R: createUser(user)
-    R->>L: Save Locally (Optimistic)
-    activate L
-    L-->>R: Success
-    deactivate L
+    Note over R,API: Send the queue: now, on reconnect, at app start,<br/>before a list refresh, on a timer
+    N->>R: connected: processOfflineChanges()
 
-    R->>API: POST /users
-    activate API
-    API--xR: Network Error
-    deactivate API
-
-    R->>Q: Queue PendingChange
-    activate Q
-    Note over Q: {operation: "create"<br/>user: {...}<br/>retryCount: 0}
-    deactivate Q
-
-    R-->>VM: Return User (from local)
-    VM-->>U: Show Success (Offline)
-
-    Note over N: Network Restored
-
-    N->>N: Detect Connection
-    N->>R: Trigger processOfflineChanges()
-    activate R
-
-    R->>Q: Fetch Pending Changes
-    activate Q
-    Q-->>R: List<PendingChange>
-    deactivate Q
-
-    loop For each pending change
-        R->>API: Sync Operation
-        activate API
-        API-->>R: Success/Failure
-        deactivate API
-
-        alt Success
-            R->>Q: Delete Change
-            R->>L: Update with Server Response
-        else Failure
-            R->>Q: Increment Retry Count
-            alt Retry Count >= 3
-                R->>Q: Delete Change (Max Retries)
-                Note over R: Log Failed Sync
-            end
+    loop For each change that is not refused
+        R->>API: POST / PUT / DELETE
+        alt Delivered
+            API-->>R: 2xx (DELETE: also 404, 410)
+            R->>Q: Remove the change
+            R->>L: Store the server's answer and id
+        else No answer, 5xx, 408, 425, 429
+            API--xR: Temporary failure
+            R->>Q: Keep the change for the next pass
+        else Anything else
+            API-->>R: Refused
+            R->>Q: Keep the change, marked as refused
+            R-->>VM: Error, the list shows the change
+            U->>VM: Send again, edit or discard
         end
     end
 
-    R-->>N: Sync Complete
-    deactivate R
-
-    Note over U: All Changes Synced
+    Note over R,L: Server data never replaces a user with an unsent change

@@ -132,6 +132,7 @@ struct UserListView: View {
     private var mainContent: some View {
         VStack(spacing: 0) {
             syncStatusBanner
+            refusedChangesCard
             statisticsBanner
             searchBar
             contentView
@@ -151,6 +152,25 @@ struct UserListView: View {
                 }
             }
         )
+    }
+
+    @ViewBuilder
+    private var refusedChangesCard: some View {
+        if !viewModel.output.refusedChanges.isEmpty {
+            RefusedChangesCard(
+                changes: viewModel.output.refusedChanges,
+                onResend: { settleRefusedChanges(.resendRefusedChanges) },
+                onDiscard: { settleRefusedChanges(.discardRefusedChanges) }
+            )
+        }
+    }
+
+    private func settleRefusedChanges(_ input: UserListViewModel.Input) {
+        Task {
+            if let effect = await viewModel.input(input) {
+                handleEffect(effect)
+            }
+        }
     }
 
     @ViewBuilder

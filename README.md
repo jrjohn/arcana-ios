@@ -72,8 +72,8 @@
 
 ### Core Functionality
 - ✅ **User Management** - Create, Read, Update, Delete operations
-- ✅ **Offline-First** - Full functionality without internet connection
-- ✅ **Auto-Sync** - Changes made offline are queued and pushed when the network is restored
+- ✅ **Offline-First** - Lists, creates, edits and deletes users without a connection; [exact rules and limits](#offline-changes)
+- ✅ **Auto-Sync** - Unsent changes are kept on the device and sent when the network is restored, at app start and on a timer; changes the server refuses are listed with Send again and Discard
 - ✅ **Smart Caching** - In-memory LRU cache in front of SwiftData and the API
 - ✅ **Real-time Updates** - Reactive UI with SwiftUI Observation
 
@@ -134,13 +134,26 @@ This application follows **Clean Architecture** principles with clear separation
 #### 1. **Offline-First Strategy**
 ```
 User Action
-    ├─ Online  → API → Update Local → Cache → UI
-    └─ Offline → Local → Queue Change → Optimistic UI
-                    ↓
-            Background Sync (When Online)
-                    ↓
-            Apply Queued Changes → API → Sync
+    → SwiftData: user + queued change (one save) → UI
+        ├─ Online  → Send Queue → API → Update Local → Cache
+        └─ Offline → Next Send (reconnect, app start, list refresh, timer)
 ```
+
+##### Offline changes
+
+| Situation | What happens |
+|-----------|--------------|
+| Create, edit or delete a user | The change is stored with every editable field (first name, last name, email, avatar) and sent immediately. Several unsent changes of one user are sent as one. |
+| No connection, timeout, HTTP 5xx, 408, 425 or 429 | The change stays queued, however often it fails. It is sent again when the network is restored, at app start, before the first page of the list is loaded, with the next change, with the Sync button, and on a timer (30 s, doubling up to 5 min) while the app runs. |
+| Any other HTTP status, or an answer the app cannot read | The change is kept but not sent again by itself. The user list shows it with the reason and offers **Send again** and **Discard**. A newer edit of the same user replaces it. A deletion answered with 404 or 410 counts as done. |
+| Fresh data arrives for a user with an unsent change | The local version stays. |
+| Someone else changed the same user meanwhile | The unsent change overwrites the server's fields when it is sent (last writer wins). The API has no version or timestamp, so this cannot be detected. |
+| A creation whose answer was lost | It is sent again and **can create the user twice**: the API documents no idempotency key. |
+| App closed or suspended | Nothing is sent; there is no background task. |
+| List without a connection | Shows the users stored on the device: the pages loaded since the last refresh and unsent changes. |
+| Update from version 1.4.0 or earlier | Queued changes are kept. |
+
+The default API (`reqres.in`) is a demo that accepts writes but does not store them, so the old values come back with the next refresh. Point the app at a real backend to keep changes.
 
 #### 2. **Unidirectional Data Flow + Effect Management**
 
@@ -499,7 +512,7 @@ struct UserFormView: View {
 ### Prerequisites
 
 - **Xcode** 26.1 or later
-- **iOS** 16+ deployment target
+- **iOS** 26.1+ (deployment target)
 - **Swift** 5.9+
 - **CocoaPods** or **Swift Package Manager**
 
@@ -542,7 +555,7 @@ The app uses environment-specific configuration files for all settings including
 
 - **Config.plist** - Base configuration (shared settings)
 - **Config-Development.plist** - Development environment (verbose logging enabled)
-- **Config-Staging.plist** - Staging environment (info-level logging)
+- **Config-Staging.plist** - Settings for a staging environment (info-level logging); no build configuration selects it yet
 - **Config-Production.plist** - Production environment (logging disabled)
 
 #### Network Logging
@@ -756,10 +769,10 @@ After running tests, an **interactive HTML coverage report** is automatically ge
 
 #### Coverage Summary
 
-Measured 2026-12-10 on main + this branch (`xcodebuild test -only-testing:arcana-iosTests`, iPhone 17 simulator, Xcode 27.2):
+Measured 2026-12-26 (`xcodebuild test -only-testing:arcana-iosTests`, iPhone 17 simulator, Xcode 27.3):
 
-- **Unit tests**: 322 tests in 35 suites, all passing
-- **App target (`arcana-ios.app`) line coverage from unit tests**: 37.2% (2,956 / 7,945 lines) — SwiftUI views are mostly exercised by the UI tests, not counted here
+- **Unit tests**: 362 tests in 40 suites, all passing
+- **App target (`arcana-ios.app`) line coverage from unit tests**: 45.75% (3,784 / 8,271 lines) — SwiftUI views are mostly exercised by the UI tests, not counted here
 - CI (Jenkins) runs the full scheme, unit + UI tests, on every build and publishes coverage to SonarQube
 
 ### Test Structure
@@ -770,6 +783,7 @@ arcana-iosTests/
 ├── Domain/        User, UserValidator, UserServiceImpl
 ├── Presentation/  MainViewModel, UserListViewModel, UserFormViewModel, ArcanaTheme
 ├── Mocks/         Mock DAOs, repository and analytics tracker
+├── Offline/       offline changes through the real service, SwiftData, Alamofire and URLSession
 ├── OfflineFirstUserRepositoryTests.swift   cache / local / remote / offline queue + sync
 ├── AppRouteTests.swift, AppConfigurationTests.swift, ComprehensiveCoverageTests.swift
 arcana-iosUITests/  XCUITest end-to-end flows

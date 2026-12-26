@@ -339,13 +339,14 @@ pipeline {
             // empty tree. Instead copy the source IN via a tar stream and the report OUT
             // with docker cp, both through anonymous volumes (/src, /output) that exist
             // for the container. Runs on 'built-in' (has docker + devops_default network,
-            // same as the SonarQube stage) — re-unstash since stage agents get fresh workspaces.
+            // same as the SonarQube stage) — unstash since stage agents get fresh workspaces.
             agent { label 'built-in' }
             steps {
                 // Counts execution only: the stage's agent is allocated before `steps`, so time spent
                 // queued for a Mac mini / built-in executor is not charged against this limit.
                 timeout(time: 20, unit: 'MINUTES') {
-                    unstash 'sonar-inputs'
+                    // The whole tree: the README claims check needs README.md and docs/readme-claims.yaml
+                    unstash 'safe-qube-src'
                     sh '''
                         # Branch in the name: BUILD_NUMBER restarts at 1 on every PR branch, so PR-14 #1 and
                         # PR-15 #1 both used arcana-arch-qube-ios-1 and PR-14's `docker rm -f` deleted PR-15's
