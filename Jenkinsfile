@@ -299,6 +299,8 @@ pipeline {
                         def sqRc = sh(returnStatus: true, script: """
                             SQ="arcana-safe-qube-\$(printf '%s' "\${BRANCH_NAME}-\${BUILD_NUMBER}" | tr -c 'A-Za-z0-9_.-' '-')"
                             trap 'docker rm -fv "\$SQ" >/dev/null 2>&1 || true' EXIT
+                            # sh skips the EXIT trap when Jenkins stops the step (abort, timeout): make TERM a normal exit
+                            trap 'exit 143' TERM INT HUP
                             docker rm -fv "\$SQ" 2>/dev/null || true
                             SQ_IMG="arcana.boo/arcana/safe-qube:\$(tr -d '[:space:]' < tools/safe-qube.version)"
                             docker image inspect "\$SQ_IMG" >/dev/null 2>&1 || docker pull -q "\$SQ_IMG" >/dev/null \\
