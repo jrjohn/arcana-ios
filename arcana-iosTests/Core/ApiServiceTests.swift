@@ -76,4 +76,36 @@ struct ApiServiceTests {
         }
         try await makeService().deleteUser(id: "7")
     }
+    @Test("requests and responses reach the network log, without the API key")
+    @MainActor
+    func trafficIsLogged() async throws {
+        // The test host is a Debug build: Config-Development.plist turns logging on
+        #expect(AppConfiguration.shared.logging.enabled)
+        let log = LogRecorder()
+        StubURLProtocol.handler = { _ in (404, Data(#"{"reason":"no such user"}"#.utf8)) }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubURLProtocol.self]
+        let service = ApiService(
+            baseURL: "https://stub.test/api", sessionConfiguration: configuration, writeLog: { entry, _ in log.add(entry) }
+        )
+        _ = try? await service.getUser(id: "999")
+        try await waitUntil { log.entries.count == 2 }
+
+        let entries = log.entries
+        try #require(entries.count == 2)
+        #expect(entries[0].contains("REQUEST"))
+        #expect(entries[0].contains("https://stub.test/api/users/999"))
+        #expect(entries[1].contains("RESPONSE"))
+        #expect(entries[1].contains("Status Code: 404"))
+        #expect(entries[1].contains("no such user"))
+        let key = try #require(StubURLProtocol.lastRequest?.value(forHTTPHeaderField: "x-api-key"))
+        #expect(!entries.joined().contains(key))
+    }
+}
+
+private nonisolated final class LogRecorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var recorded: [String] = []
+    var entries: [String] { lock.withLock { recorded } }
+    func add(_ entry: String) { lock.withLock { recorded.append(entry) } }
 }

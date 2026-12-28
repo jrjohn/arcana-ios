@@ -5,6 +5,7 @@
 //  README "Offline changes": a change made without a working connection reaches the server later.
 //
 
+import Combine
 import Testing
 import Foundation
 @testable import arcana_ios
@@ -201,5 +202,23 @@ struct OfflineChangesDeliveryTests {
         try await waitUntil { server.user("1") == OfflineApp.editedFields }
         #expect(server.user("1") == OfflineApp.editedFields)
         withExtendedLifetime(restarted) {}
+    }
+    @Test("every reconnection sends what was changed while the device was offline")
+    func sentOnEveryReconnection() async throws {
+        let connection = CurrentValueSubject<Bool, Never>(false)
+        let app = try OfflineApp(api: server.apiService, connection: connection.eraseToAnyPublisher())
+
+        for email in ["first@new.test", "second@new.test"] {
+            connection.send(false)
+            server.setOffline(true)
+            _ = try await app.service.updateUser(User(id: "1", email: email, firstName: "Ada", lastName: "Test"))
+            server.setOffline(false)
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(app.waiting == 1, "nothing but the reconnection may send the change here")
+
+            connection.send(true)
+            try await waitUntil { app.waiting == 0 }
+            #expect(server.user("1")?["email"] == email)
+        }
     }
 }

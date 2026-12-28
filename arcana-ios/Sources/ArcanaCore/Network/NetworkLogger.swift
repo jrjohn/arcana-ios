@@ -46,15 +46,20 @@ struct NetworkLoggerConfiguration {
 /// Network interceptor that logs requests and responses
 final class NetworkLogger: EventMonitor {
 
+    typealias Write = @Sendable (String, OSLogType) -> Void
+
     // MARK: - Properties
 
+    private let write: Write?
     private let configuration: NetworkLoggerConfiguration
     private let logger = Logger(subsystem: "com.arcana.ios", category: "Network")
 
     // MARK: - Initialization
 
-    init(configuration: NetworkLoggerConfiguration) {
+    /// - Parameter write: receives the entries instead of the system log
+    init(configuration: NetworkLoggerConfiguration, write: Write? = nil) {
         self.configuration = configuration
+        self.write = write
     }
 
     // MARK: - EventMonitor
@@ -63,7 +68,8 @@ final class NetworkLogger: EventMonitor {
 
     // MARK: - Request Logging
 
-    func requestDidResume(_ request: Request) {
+    /// Not `requestDidResume`: that one mostly comes before the URL request exists
+    func request(_ request: Request, didResumeTask task: URLSessionTask) {
         guard configuration.enabled, configuration.logLevel.shouldLog else { return }
 
         guard let urlRequest = request.request else { return }
@@ -216,6 +222,11 @@ final class NetworkLogger: EventMonitor {
             shouldLog = level == .error || level == .fault
         case .none:
             shouldLog = false
+        }
+
+        if shouldLog, let write {
+            write(message, level)
+            return
         }
 
         if shouldLog {

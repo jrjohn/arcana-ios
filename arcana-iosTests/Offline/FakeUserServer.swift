@@ -5,6 +5,7 @@
 //  A reqres.in-like server behind the real URLSession, Alamofire, DAO, repository and service.
 //
 
+import Combine
 import Foundation
 import SwiftData
 @testable import arcana_ios
@@ -190,7 +191,7 @@ struct OfflineApp {
     let service: UserServiceImpl
     let localUsers: UserLocalDaoImpl
 
-    init(api: ApiService, container: ModelContainer? = nil) throws {
+    init(api: ApiService, container: ModelContainer? = nil, connection: AnyPublisher<Bool, Never>? = nil) throws {
         let schema = Schema([UserEntity.self, AnalyticsEventEntity.self, PendingChangeEntity.self])
         let container = try container ?? ModelContainer(for: schema, configurations: [ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)])
         Self.containers.append(container)
@@ -201,7 +202,8 @@ struct OfflineApp {
             localDataSource: localUsers,
             remoteDataSource: UserRemoteDaoImpl(apiService: api, analyticsTracker: analytics),
             analyticsTracker: analytics,
-            pendingChanges: PendingChangeDaoImpl(modelContext: container.mainContext)
+            pendingChanges: PendingChangeDaoImpl(modelContext: container.mainContext),
+            connection: connection
         )
         service = UserServiceImpl(repository: repository, analyticsTracker: analytics)
     }

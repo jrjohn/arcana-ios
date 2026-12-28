@@ -771,7 +771,7 @@ After running tests, an **interactive HTML coverage report** is automatically ge
 
 Measured 2026-12-26 (`xcodebuild test -only-testing:arcana-iosTests`, iPhone 17 simulator, Xcode 27.3):
 
-- **Unit tests**: 362 tests in 40 suites, all passing
+- **Unit tests**: 362 tests in 40 suites, all passing (2 tests were added on 2026-12-28, after this measurement)
 - **App target (`arcana-ios.app`) line coverage from unit tests**: 45.75% (3,784 / 8,271 lines) — SwiftUI views are mostly exercised by the UI tests, not counted here
 - CI (Jenkins) runs the full scheme, unit + UI tests, on every build and publishes coverage to SonarQube
 
