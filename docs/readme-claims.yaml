@@ -134,6 +134,7 @@ claims:
       - NetworkLoggerConfiguration
     tests:
       - arcana-iosTests/Core/NetworkLoggerTests.swift
+      - arcana-iosTests/Core/ApiServiceTests.swift
   - id: mvvm-udf
     readme: "Unidirectional Data Flow with Input/Output/Effect pattern"
     wired:

@@ -38,12 +38,14 @@ final class OfflineFirstUserRepositoryImpl: UserRepository {
     private var refusalErrors: [String: AppError] = [:]
     private var isPagingLocally = false
 
+    /// - Parameter connection: reports whether the device is online; the app uses `NetworkMonitor`
     init(
         localDataSource: UserLocalDao,
         remoteDataSource: UserRemoteDao,
         analyticsTracker: AnalyticsTracker,
         pendingChanges: PendingChangeDao,
-        firstRetryDelay: TimeInterval = 30
+        firstRetryDelay: TimeInterval = 30,
+        connection: AnyPublisher<Bool, Never>? = nil
     ) {
         self.localDataSource = localDataSource
         self.remoteDataSource = remoteDataSource
@@ -55,7 +57,7 @@ final class OfflineFirstUserRepositoryImpl: UserRepository {
         self.retryDelay = firstRetryDelay
 
         // Start monitoring network connectivity
-        setupNetworkMonitoring()
+        setupNetworkMonitoring(connection)
     }
     
     // MARK: - UserRepository Implementation
@@ -368,9 +370,9 @@ final class OfflineFirstUserRepositoryImpl: UserRepository {
     }
 
     /// Setup network monitoring to auto-sync when connection is restored
-    private func setupNetworkMonitoring() {
+    private func setupNetworkMonitoring(_ connection: AnyPublisher<Bool, Never>?) {
         Task { @MainActor in
-            networkCancellable = NetworkMonitor.shared.$isConnected
+            networkCancellable = (connection ?? NetworkMonitor.shared.$isConnected.eraseToAnyPublisher())
                 .removeDuplicates()
                 .sink { [weak self] isConnected in
                     if isConnected {

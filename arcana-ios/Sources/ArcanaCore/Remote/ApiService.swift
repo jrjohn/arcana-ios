@@ -22,10 +22,12 @@ final class ApiService {
 
     /// - Parameter sessionConfiguration: transport configuration; tests pass one with a stub
     ///   `URLProtocol` so the real request/decoding path runs without the network.
+    /// - Parameter writeLog: receives the network log entries instead of the system log.
     init(
         baseURL: String? = nil,
         config: AppConfiguration = .shared,
-        sessionConfiguration: URLSessionConfiguration = .default
+        sessionConfiguration: URLSessionConfiguration = .default,
+        writeLog: NetworkLogger.Write? = nil
     ) {
         self.config = config
         self.baseURL = baseURL ?? config.apiBaseURL
@@ -39,7 +41,7 @@ final class ApiService {
 
         // Create network logger
         let loggerConfig = NetworkLoggerConfiguration(from: config)
-        let logger = NetworkLogger(configuration: loggerConfig)
+        let logger = NetworkLogger(configuration: loggerConfig, write: writeLog)
 
         self.session = Session(
             configuration: configuration,
