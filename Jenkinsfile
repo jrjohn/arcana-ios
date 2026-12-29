@@ -299,6 +299,8 @@ pipeline {
                         def sqRc = sh(returnStatus: true, script: """
                             SQ="arcana-safe-qube-\$(printf '%s' "\${BRANCH_NAME}-\${BUILD_NUMBER}" | tr -c 'A-Za-z0-9_.-' '-')"
                             trap 'docker rm -fv "\$SQ" >/dev/null 2>&1 || true' EXIT
+                            # sh skips the EXIT trap when Jenkins stops the step (abort, timeout): make TERM a normal exit
+                            trap 'exit 143' TERM INT HUP
                             docker rm -fv "\$SQ" 2>/dev/null || true
                             SQ_IMG="arcana.boo/arcana/safe-qube:\$(tr -d '[:space:]' < tools/safe-qube.version)"
                             docker image inspect "\$SQ_IMG" >/dev/null 2>&1 || docker pull -q "\$SQ_IMG" >/dev/null \\
@@ -357,7 +359,9 @@ pipeline {
                         # PR-15 #1 both used arcana-arch-qube-ios-1 and PR-14's `docker rm -f` deleted PR-15's
                         # container mid-stage ("destination ...:/src must be a directory", 2026-09-30).
                         AQ="arcana-arch-qube-ios-$(printf '%s' "${BRANCH_NAME}-${BUILD_NUMBER}" | tr -c 'A-Za-z0-9_.-' '-')"
-                        docker rm -f "$AQ" 2>/dev/null || true
+                        trap 'docker rm -fv "$AQ" >/dev/null 2>&1 || true' EXIT
+                        trap 'exit 143' TERM INT HUP
+                        docker rm -fv "$AQ" 2>/dev/null || true
                         # Version pinned in tools/arch-qube.version (shared with tools/arch-check.sh).
                         # ghcr.io first (public, multi-arch), then arcana.boo. Never :latest — a silent
                         # fallback to latest already broke another template's CI when latest moved.
@@ -382,7 +386,7 @@ pipeline {
                         AQ_RC=$?
                         mkdir -p arch-qube-reports
                         docker cp "$AQ":/output/. arch-qube-reports/ 2>/dev/null || true
-                        docker rm -f "$AQ" 2>/dev/null || true
+                        docker rm -fv "$AQ" 2>/dev/null || true
                         exit $AQ_RC
                     '''
                 }
